@@ -1,4 +1,4 @@
-# Roadmap to 0.1.0
+# Roadmap
 
 What is still open, in working order. Measurements and rejected ideas are in [EXPERIMENTS.md](EXPERIMENTS.md).
 
@@ -28,7 +28,7 @@ What is still open, in working order. Measurements and rejected ideas are in [EX
 ## 2. Name
 
 - [x] Subspell: "subs" and "spell". On 26 December 2026 no known app with exactly this name, .com and .app free. Changed in the app, the installer, the folders and the documents
-- [ ] Look it up in the trademark registers (EUIPO, USPTO) before going public
+- [ ] Look it up in the trademark registers (EUIPO, USPTO)
 - [ ] Register the domain, if wanted
 
 ## 3. App without setup
@@ -37,25 +37,13 @@ What is still open, in working order. Measurements and rejected ideas are in [EX
 - [x] Download the models on the Models page, with size, state, progress, resume and hash check
 - [x] Installer for the current user, one `.msi` of 49 MB (`packaging/build.py`)
 - [ ] Try it on the laptop with the Radeon 780M, a graphics part inside the processor: speed of both models, first start
-- [ ] winget, on hold: needs a public repository
+- [ ] winget
 - [ ] Sign the installer, so that Windows does not warn. The free program for open source, [SignPath](https://signpath.org/terms), excludes projects that also sell a commercial license. Either drop that offer or pay for a certificate
 - [ ] Replace Python step by step
 
-## 4. Before going public
-
-- [x] Licenses of the speech models: Nemotron OpenMDW 1.1, Cohere Apache 2.0, Silero MIT, listed on the About page
-- [x] License of the two Argos translation packages is not settled: translation is not in the packaged app
-- [x] README, guide, privacy note, contributing, form for problems
-- [x] License: GPL 3 or later, with credits that must stay and a paid license for closed products ([NOTICE](../NOTICE.md))
-- [x] Full license texts inside the app folder, as MIT, Apache and LGPL ask when an app is passed on
-- [ ] Private email address in 10 old commits
-- [ ] Delete `target-lex` and the old engine copies in `.cache`
-
-## 5. Release
+## 4. Other computers
 
 - [ ] Test on a second PC, also without an AMD graphics card
-- [ ] Preview 1 as a release on GitHub
-- [ ] Release 0.1.0
 
 ## Later: translation
 

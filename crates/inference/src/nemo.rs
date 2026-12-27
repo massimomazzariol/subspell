@@ -202,7 +202,7 @@ impl Nemo {
             self.check(if pcm.is_empty() {
                 (self.endpoint)(self.stream)
             } else {
-                (self.push)(self.stream, pcm.as_ptr(), pcm.len(), 16000)
+                (self.push)(self.stream, pcm.as_ptr(), pcm.len(), ls_core::SAMPLE_RATE as _)
             })?;
             loop {
                 let mut result = null_mut();

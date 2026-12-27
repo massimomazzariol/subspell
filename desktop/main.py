@@ -10,7 +10,7 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, QSettings, QTimer, Signal
 
 import render
-from engine import ASR, DIAR, second_installed
+from engine import ASR, DIAR, reason, second_installed
 from live_subtitles import app, overlay, paths
 from live_subtitles.languages import LANGUAGES
 from native import Session, outputs
@@ -267,7 +267,7 @@ class Desktop(app.App):
             winsound.PlaySound(str(SAMPLE), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
         except (OSError, EOFError, wave.Error, RuntimeError) as exc:
             self.stop_sample()
-            self.tray.notify("The sample could not be played", str(exc), error=True)
+            self.tray.notify("The sample could not be played", reason(exc), error=True)
             return
         self.sample_end.start(int(length * 1000))
         self.sample_tick.start()

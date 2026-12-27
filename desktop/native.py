@@ -8,7 +8,7 @@ from collections import deque
 from threading import Event, Thread
 from time import perf_counter
 
-from engine import ASR, DIAR, DLL, HASHES, LIVE, second_env, verify
+from engine import ASR, DIAR, DLL, HASHES, LIVE, reason, second_env, verify
 from live_subtitles import paths
 from live_subtitles.diarization_live import TimedWord, Timeline
 from revision import PlainTimeline
@@ -16,7 +16,11 @@ from revision import PlainTimeline
 ENGINE_LOG = "engine.log"
 EVERYTHING = "all:"  # the engine's name for all programs, before volume and mute (capture.rs)
 DEVICES = dict(Vulkan="Vulkan0", CPU="CPU")
-TIMEOUT_S = 3
+TIMEOUT_S, CLOSE_S = 3, 2
+SAMPLE_RATE, BLOCK = 16_000, 640  # as in crates/core/src/lib.rs
+MESSAGE_BYTES = 1 << 20  # the engine never sends more at once
+WORD_DELAY_S = .24  # Nemotron writes words about three 80 ms frames late
+TIMINGS_KEPT = 3000
 
 
 def ask(question):
@@ -41,7 +45,7 @@ class Session(Thread):
         self.backend = controller.backend
         self.stopping = Event()
         self.timeline = None
-        self.stats = deque(maxlen=3000)
+        self.stats = deque(maxlen=TIMINGS_KEPT)
         self.profile = dict(messages=0, bytes=0, decode_ms=0)
         self.capture_report = None
         self.speakers, self.second = controller.speakers, controller.second
@@ -61,12 +65,12 @@ class Session(Thread):
         except Exception as exc:
             if not self.stopping.is_set() and self.gen == self.owner._gen:
                 logging.exception("Native session stopped")
-                self.owner._fail(str(exc))
+                self.owner._fail(reason(exc))
         finally:
             self.stop()
             if self.proc:
                 try:
-                    self.proc.wait(timeout=2)
+                    self.proc.wait(timeout=CLOSE_S)
                 except subprocess.TimeoutExpired:
                     self.proc.kill()
                     self.proc.wait()
@@ -81,8 +85,7 @@ class Session(Thread):
         if self.stopping.is_set():
             return
         self.correcting = bool(second)
-        # Nemotron writes words about three 80 ms frames late.
-        self.timeline = Timeline(asr_delay=.24) if self.speakers else PlainTimeline() if second else None
+        self.timeline = Timeline(asr_delay=WORD_DELAY_S) if self.speakers else PlainTimeline() if second else None
         paths.LOG_DIR.mkdir(parents=True, exist_ok=True)
         with open(paths.LOG_DIR / ENGINE_LOG, "wb") as log:  # the last run only, the process keeps its own handle
             self.proc = subprocess.Popen(
@@ -97,9 +100,10 @@ class Session(Thread):
             if not header:
                 if self.stopping.is_set():
                     return
-                raise RuntimeError(f"The engine stopped ({self.proc.wait()})")
+                logging.error("The engine ended with code %s", self.proc.wait())
+                raise RuntimeError("The engine stopped unexpectedly")
             size, samples = struct.unpack("<II", header)
-            if size > 1_048_576 or samples > 640:
+            if size > MESSAGE_BYTES or samples > BLOCK:
                 raise ValueError("Invalid native event frame")
             payload = pipe.read(size)
             begin = perf_counter()
@@ -118,7 +122,7 @@ class Session(Thread):
                 self.capture_report = event["capture"]
                 logging.info("WASAPI %s", self.capture_report)
                 if self.capture_report["error"]:
-                    raise RuntimeError(self.capture_report["error"])
+                    raise RuntimeError("Windows stopped giving its sound")  # the log has the details
                 continue
             if self.stopping.is_set() or self.owner._gen != self.gen:
                 continue
@@ -130,9 +134,9 @@ class Session(Thread):
             if "queue_ms" in event:
                 self.stats.append((event["queue_ms"], event.get("feed_ms", 0), event.get("total_ms", 0)))
             if event.get("segments") is not None:
-                self.timeline.ingest(event["samples"] / 16000, *event["segments"])
+                self.timeline.ingest(event["samples"] / SAMPLE_RATE, *event["segments"])
             for update in event["updates"]:
-                self.display(update, event["samples"] / 16000)
+                self.display(update, event["samples"] / SAMPLE_RATE)
 
     def display(self, update, now):
         def timed(items):

@@ -27,6 +27,10 @@ from .tray import Tray
 logger = logging.getLogger(__name__)
 INSTANCE_KEY = f"{APP_NAME}-{os.environ.get('USERNAME', 'user')}"
 ERROR_ALREADY_EXISTS = 183
+SAVE_AFTER_MS, RESTART_AFTER_MS, TICK_MS = 600, 900, 100
+LOG_BYTES, LOG_COPIES = 2_000_000, 3
+CLOSE_S = 3  # for the engine, when the app ends
+PROBES, PROBE_MS, PROBE_WAIT_S = 20, 300, 0.25  # reaching a first copy of the app that is still starting
 _instance_mutex = None
 
 
@@ -98,9 +102,9 @@ class App(QObject):
         self.settings_window = None
         self._live_status = ""
 
-        self._save_timer = QTimer(self, singleShot=True, interval=600, timeout=self._save)
-        self._restart_timer = QTimer(self, singleShot=True, interval=900, timeout=self.live.restart)
-        self._tick = QTimer(self, interval=100, timeout=self._on_tick)
+        self._save_timer = QTimer(self, singleShot=True, interval=SAVE_AFTER_MS, timeout=self._save)
+        self._restart_timer = QTimer(self, singleShot=True, interval=RESTART_AFTER_MS, timeout=self.live.restart)
+        self._tick = QTimer(self, interval=TICK_MS, timeout=self._on_tick)
 
         self.live.words.connect(self._on_words)
         self.live.state.connect(self._on_state)
@@ -143,9 +147,9 @@ class App(QObject):
         recognizer = self.live.recognizer
         self.live.stop()
         if recognizer:
-            recognizer.join(timeout=3)
+            recognizer.join(timeout=CLOSE_S)
             if recognizer.is_alive():
-                logger.warning("Recognizer shutdown exceeded 3 seconds")
+                logger.warning("Recognizer shutdown exceeded %s seconds", CLOSE_S)
         self.hotkeys.clear()
         self._save()
         self.tray.hide()
@@ -278,7 +282,7 @@ class App(QObject):
 def _setup_logging() -> None:
     ensure_dirs()
     handlers: list[logging.Handler] = [
-        RotatingFileHandler(LOG_DIR / f"{APP_NAME.lower()}.log", maxBytes=2_000_000, backupCount=3, encoding="utf-8")]
+        RotatingFileHandler(LOG_DIR / f"{APP_NAME.lower()}.log", maxBytes=LOG_BYTES, backupCount=LOG_COPIES, encoding="utf-8")]
     if sys.stderr is not None:
         handlers.append(logging.StreamHandler())
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -300,13 +304,13 @@ def main(app_class, open_settings: bool = False) -> int:
     _instance_mutex = kernel32.CreateMutexW(None, False, f"Local\\{INSTANCE_KEY}")
     if ctypes.get_last_error() == ERROR_ALREADY_EXISTS:
         probe = QLocalSocket()
-        for _ in range(20):          # the first copy may still be starting up
+        for _ in range(PROBES):
             probe.connectToServer(INSTANCE_KEY)
-            if probe.waitForConnected(250):
+            if probe.waitForConnected(PROBE_MS):
                 probe.write(b"settings")
-                probe.waitForBytesWritten(300)
+                probe.waitForBytesWritten(PROBE_MS)
                 break
-            time.sleep(0.25)
+            time.sleep(PROBE_WAIT_S)
         return 0
     server = QLocalServer()
     server.listen(INSTANCE_KEY)

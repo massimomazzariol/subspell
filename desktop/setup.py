@@ -7,6 +7,7 @@ import sys
 import urllib.request
 import zipfile
 
+ARGOS = "https://argos-net.com/v1/"
 root = Path(__file__).resolve().parents[1]
 cache = root / ".cache"
 cache.mkdir(exist_ok=True)
@@ -17,7 +18,7 @@ for pair, version, prefix, digest in [
 ]:
     archive = cache / (pair + ".zip")
     if not archive.exists():
-        urllib.request.urlretrieve(f"https://argos-net.com/v1/translate-{pair}-{version}.argosmodel", archive)
+        urllib.request.urlretrieve(f"{ARGOS}translate-{pair}-{version}.argosmodel", archive)
     with archive.open("rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != digest:
             raise ValueError(f"Unexpected model checksum: {archive}")

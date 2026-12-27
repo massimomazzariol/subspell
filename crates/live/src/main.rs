@@ -43,7 +43,7 @@ fn run() -> ls_core::Result<()> {
     let load_ms = begin.elapsed().as_secs_f64()*1000.;
     let mut stream = model.as_mut().map(|m| m.start(lang)).transpose()?;
     let info = stream.as_ref().map(|s| s.info()).transpose()?;
-    if let Some(ref i) = info { if i["kind"].as_str()!=Some("cache_aware") || i["frame_sec"].as_f64()!=Some(0.08) { return Err(format!("unexpected stream info: {i}").into()); } }
+    if let Some(ref i) = info { if i["kind"].as_str()!=Some(ls_core::STREAM_KIND) || i["frame_sec"].as_f64()!=Some(ls_core::FRAME_S) { return Err(format!("unexpected stream info: {i}").into()); } }
     let (tx, rx) = sync_channel::<audio::Packet>(audio::QUEUE_BLOCKS);
     println!("CAPTURE STARTING: default playback endpoint; play continuous dialogue now ({seconds}s). Mode={mode}");
     let begin = Instant::now();

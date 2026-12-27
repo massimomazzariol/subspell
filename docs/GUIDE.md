@@ -85,6 +85,6 @@ Uninstall **Subspell** in the Windows settings. The models (up to 4 GB), setting
 
 - **Speech is recognized on this computer.** In a test run the window opened no network connection, and our recognition program uses no network library. The network was not watched below that level. Only the **Models** page goes online: it downloads the models from Hugging Face when you ask for it.
 - **Sound is not saved.**
-- **Spoken words are not written to the log.** Versions before 25 December 2026 did save a few sentences there. To be rid of them, delete `live-subtitles.log` while the app is closed.
+- **Spoken words are not written to the log.**
 - **The log contains** times, errors, and names such as the output device.
 - **Settings and logs** are in the folders `Subspell` under `%APPDATA%` and `%LOCALAPPDATA%`. **Open log folder** opens it.

@@ -9,6 +9,8 @@ use wasapi::{AudioClient, DeviceEnumerator, Direction, SampleType, StreamMode, W
 const REPLAY_TAIL_S: usize = 4;
 /// How often the Windows default output is compared with the one being captured.
 const DEFAULT_CHECK: Duration = Duration::from_secs(1);
+/// Longest wait for the next piece of sound before looking whether to stop.
+const EVENT_WAIT_MS: u32 = 50;
 /// Wait before opening an output again that Windows took away, for example with a screen that went to sleep.
 const REOPEN_WAIT: Duration = Duration::from_millis(500);
 
@@ -171,7 +173,7 @@ pub fn capture_device(seconds: u64, tx: SyncSender<Packet>, name: &str,
                 let id = enumerator.get_default_device(Direction::Render).and_then(|d| d.get_id());
                 if id.is_ok_and(|id| id != device_id) { moved = true; break; }
             }
-            match event.wait_for_event(50) {
+            match event.wait_for_event(EVENT_WAIT_MS) {
                 Ok(()) => {},
                 Err(WasapiError::EventTimeout) => { timeouts += 1; },
                 Err(e) => return Err(e.into()),
@@ -189,7 +191,7 @@ pub fn capture_device(seconds: u64, tx: SyncSender<Packet>, name: &str,
         if let Err(e) = packetizer.flush(&tx) { error = Some(format!("tail transport aborted: {e:?}")); }
     }
     Ok(json!({"endpoint_id":device_id,"requested_seconds":seconds,"capture_wall_s":elapsed,
-        "mix_rate":mix.as_ref().map(|m| m.get_samplespersec()),"mix_channels":mix.as_ref().map(|m| m.get_nchannels()),"format":"f32 mono 16000, Windows autoconvert",
+        "mix_rate":mix.as_ref().map(|m| m.get_samplespersec()),"mix_channels":mix.as_ref().map(|m| m.get_nchannels()),"format":format!("f32 mono {SAMPLE_RATE}, Windows autoconvert"),
         "device_packets":packets,"device_frames_received":received,"packetizer_samples":packetizer.samples(),
         "silent_flag_frames":silent_frames,"nonzero_samples":nonzero,"peak":peak,
         "rms": if received == 0 {0.} else {(sum_sq/received as f64).sqrt()},

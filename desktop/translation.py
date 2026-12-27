@@ -6,7 +6,7 @@ from threading import Thread
 
 from PySide6.QtCore import QObject, Signal
 
-from engine import ROOT
+from engine import ROOT, reason
 
 
 def discover(root=ROOT / "models"):
@@ -131,4 +131,4 @@ class Translation(QObject):
                 self.ready.emit(self.generation, translated)
         except Exception as exc:
             logging.exception("Translation unavailable")
-            self.failed.emit(self.generation, str(exc))
+            self.failed.emit(self.generation, reason(exc))

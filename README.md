@@ -3,7 +3,7 @@
 **Live captions for everything a Windows PC plays: films, videos, calls. On your own computer.**
 
 ![Windows 11](https://img.shields.io/badge/Windows-11-3EB0FF)
-![Status: preview](https://img.shields.io/badge/status-preview-FFC928)
+[![Version](https://img.shields.io/github/v/release/massimomazzariol/subspell?label=version&color=FFC928)](https://github.com/massimomazzariol/subspell/releases/latest)
 ![Speech stays on the PC](https://img.shields.io/badge/speech-stays_on_the_PC-FF6B4A)
 ![Vulkan](https://img.shields.io/badge/graphics-Vulkan-B79CFF)
 ![Rust 1.96](https://img.shields.io/badge/Rust-1.96-C8C8C8)
@@ -21,14 +21,14 @@
 
 ## Install it
 
-1. Open [Releases](https://github.com/massimomazzariol/subspell/releases), download the `.msi` file (49 MB) and start it. It asks nothing, needs no administrator and opens the app when it is done.
+1. Open the [latest release](https://github.com/massimomazzariol/subspell/releases/latest), download the `.msi` file (49 MB) and start it. It asks nothing, needs no administrator and opens the app when it is done.
 2. Windows warns, because the file is not signed: **More info**, then **Run anyway**.
 3. In the app, at **Models**, press **Download all** (4 GB, only once).
 4. Go to **Listening**, turn on the switch and press **Play a sample**.
 5. Drag the captions where you want them.
 
 > [!NOTE]
-> This is a **preview**, tested on one computer so far. What is left until 0.1.0: [Roadmap](docs/ROADMAP.md).
+> Tested on one computer so far. What comes next: [Roadmap](docs/ROADMAP.md).
 
 ## Use it
 
@@ -93,7 +93,7 @@ Measured so far: mostly German, less English, Italian and French, a few clips of
 
 ## Run it from source
 
-Needs [Rust](https://rustup.rs) and [uv](https://docs.astral.sh/uv/). The folder `runtime` with the libraries of the two engines is not in the repository: copy it from an installed app, without `ls-live.exe`.
+Needs [Rust](https://rustup.rs) and [uv](https://docs.astral.sh/uv/). The folder `runtime` with the libraries of the two engines is not in the repository: copy it from an installed app, without `ls-live.exe`, or make it yourself ([Files](docs/DESKTOP.md#files)).
 
 ```powershell
 uv venv --python 3.13 .venv

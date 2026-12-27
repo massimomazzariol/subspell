@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QListWidget, QListWidgetItem, QPushButton, QScrollArea, QSlider, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from live_subtitles import DISPLAY_NAME, __version__ as VERSION, paths
+from live_subtitles import DISPLAY_NAME, PUBLISHER, REPOSITORY, __version__ as VERSION, paths
 from live_subtitles.captions import CaptionBuilder
 from live_subtitles.renderer import block_height, paint_captions, text_width_fn
 from live_subtitles.settings import PRESETS, matching_preset, preset_appearance
@@ -48,8 +48,7 @@ PAGES = (("listening", "Listening", "\ue767", "#FF6B4A", "#C93A1B"), ("captions"
          ("models", "Models", "\ue950", "#B79CFF", "#6A45C7"), ("about", "About", "\ue946", "#C8C8C8", "#5A5A5A"))
 # What it is, what it does here, license, where the license is stated. All checked on 25 December 2026.
 LICENSES = (
-    (DISPLAY_NAME, "This app. Copyright 2026 Massimo Mazzariol.", "GPL 3",
-     "https://github.com/massimomazzariol/subspell/blob/main/NOTICE.md"),
+    (DISPLAY_NAME, f"This app. Copyright 2026 {PUBLISHER}.", "GPL 3", f"{REPOSITORY}/blob/main/NOTICE.md"),
     ("Live Subtitles by Nymbo", "The app this one grew from.", "MIT", "https://github.com/Nymbo/Live-Subtitles"),
     ("Nemotron 3.5 and Nemotron 3 diarization", "Speech models by NVIDIA.", "OpenMDW 1.1", "https://openmdw.ai/license/1-1/"),
     ("Cohere Transcribe 2.0", "Speech model by Cohere.", "Apache 2.0", "https://huggingface.co/CohereLabs/cohere-transcribe-2.0"),
@@ -613,7 +612,7 @@ class SettingsView(SettingsWindow):
     def _about_page(self):
         page = Rows()
         page.card("This app")
-        page.row("Version", QLabel(VERSION), "A preview, for testing.")
+        page.row("Version", QLabel(VERSION))
         page.row("Privacy", QLabel("On this PC"), "Speech is recognized here. Nothing you hear goes over the internet.")
         page.row("Something not working?", QPushButton("Open log folder", clicked=self.logs_requested.emit),
                  "The log says what the app did.")
@@ -643,7 +642,7 @@ class SettingsView(SettingsWindow):
             self.model_labels[model.key], self.model_buttons[model.key] = label, button
             page.row(f"{model.name}, {size_text(model.size)}", box, model.what)
         self.missing = page.row("Get everything", self.get_all, "The first one alone is enough to start.")
-        page.row("Folder", QPushButton("Open", clicked=self._open_models), str(paths.MODELS_DIR))
+        page.row("Folder", QPushButton("Open", clicked=self._open_models), "Where the downloaded models are.")
         page.card("How it works", "The parts at work now are colored.")
         self.flow = Flow({model.key: model.name for model in MODELS})
         page.col.addWidget(self.flow)

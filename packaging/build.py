@@ -12,21 +12,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "desktop"))
-from live_subtitles import APP_NAME, DISPLAY_NAME, __version__  # noqa: E402
+from engine import DLL, HASHES, LIVE, RUNTIME, SECOND, SECOND_HASHES, verify  # noqa: E402
+from live_subtitles import APP_NAME, DISPLAY_NAME, PUBLISHER, REPOSITORY, __version__  # noqa: E402
+from parakeet import studio  # noqa: E402
 
 HERE, DIST, WORK = ROOT / "packaging", ROOT / "dist", ROOT / ".cache/pyinstaller"
 APP = DIST / DISPLAY_NAME
-TARGET = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
 # WiX 5 is the last version without a maintenance fee.
 COMPILER = Path(os.environ.get("WIX", ROOT / ".cache/wix/wix.exe"))
-REDIST = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Microsoft Visual Studio"
 # What parakeet.dll and transcribe.dll need and a fresh Windows does not have.
 REDIST_FILES = ("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "vcomp140.dll")
 UNUSED = ("ctranslate2", "sentencepiece", "numpy", "yaml", "tkinter", "unittest")
-PUBLISHER, REPOSITORY = "Massimo Mazzariol", "https://github.com/massimomazzariol/subspell"
 INSTALLER_ID = "7E0B6C52-3B0D-4E0E-9C57-5D2B8E6A41F3"  # never change it: Windows tells by it that a new version replaces the old one
 ICON_SIZES = (16, 20, 24, 32, 48, 64, 128, 256)
-CRATES = Path.home() / ".cargo/registry/src"
+CARGO = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
 
 
 def icon(path):
@@ -52,10 +51,11 @@ def icon(path):
 
 def redist():
     """The newest copy of each Microsoft library from the installed Visual Studio."""
+    folder = studio() / "VC/Redist/MSVC"
     for name in REDIST_FILES:
-        found = [p for p in REDIST.glob(f"*/*/VC/Redist/MSVC/*/x64/*/{name}") if "debug" not in str(p).lower()]
+        found = [p for p in folder.glob(f"*/x64/*/{name}") if "debug" not in str(p).lower()]
         if not found:
-            raise FileNotFoundError(f"{name} in {REDIST}")
+            raise FileNotFoundError(f"{name} in {folder}")
         yield max(found, key=lambda p: [int(n) for n in p.parents[2].name.split(".") if n.isdigit()])
 
 
@@ -74,7 +74,7 @@ def licenses(to):
         crate, version = name.split()[:2]
         if crate.startswith("ls-"):
             continue
-        found = [p for p in CRATES.glob(f"*/{crate}-{version.lstrip('v')}/LICENSE*") if "APACHE" not in p.name.upper()]
+        found = [p for p in CARGO.glob(f"registry/src/*/{crate}-{version.lstrip('v')}/LICENSE*") if "APACHE" not in p.name.upper()]
         if found:
             texts[f"Rust {crate}.txt"] = found[0]
         else:  # the Apache text is in packaging/licenses
@@ -84,9 +84,10 @@ def licenses(to):
 
 
 def folder():
-    # Without this the exe carries the paths of this computer, with the name of the user.
+    # Without this the exe carries the paths of this computer, with the name of the user. The separator allows spaces in them.
+    clean = "\x1f".join(f"--remap-path-prefix={path}={name}" for path, name in ((Path.home(), "home"), (CARGO, "cargo"), (ROOT, "src")))
     subprocess.run(["cargo", "build", "--locked", "--release", "-p", "ls-live"], cwd=ROOT, check=True,
-                   env=os.environ | {"RUSTFLAGS": f"--remap-path-prefix={Path.home()}=home"})
+                   env=os.environ | {"CARGO_ENCODED_RUSTFLAGS": clean})
     WORK.mkdir(parents=True, exist_ok=True)
     icon(WORK / "app.ico")
     data = [f"--add-data={ROOT / 'desktop' / name}{os.pathsep}." for name in ("sample.wav", "sample-license.txt")]
@@ -97,8 +98,13 @@ def folder():
                     *(f"--exclude-module={name}" for name in UNUSED), str(ROOT / "desktop/main.py")],
                    cwd=ROOT, check=True, env=os.environ | {"PATH": path})
     runtime = APP / "runtime"
-    shutil.copytree(ROOT / "runtime", runtime)
-    for source in (TARGET / "release/ls-live.exe", *redist()):
+    (runtime / SECOND.name).mkdir(parents=True)
+    # Only the files the app checks, and only if they are the tested ones.
+    for path, sha in {DLL: HASHES[DLL], **SECOND_HASHES}.items():
+        if path.is_relative_to(RUNTIME):
+            verify(path, sha)
+            shutil.copy2(path, runtime / path.relative_to(RUNTIME))
+    for source in (LIVE, *redist()):
         shutil.copy2(source, runtime)
     licenses(APP / "licenses")
 

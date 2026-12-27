@@ -16,6 +16,15 @@ use std::{
 
 /// Device name of the test source: `file:<speed>:<raw f32 file>`. No Windows device name holds a colon first.
 const TEST_SOURCE: &str = "file:";
+/// Voice model, beside the live model: DIAR in desktop/engine.py.
+const DIARIZER: &str = "nemotron-3-diarization-f16.gguf";
+/// Longest wait for sound: only recording, right after sound (devices may be a little late), in a pause, and when all is over.
+const WAIT_PCM_MS: u64 = 200;
+const WAIT_LATE_MS: u64 = 120;
+const WAIT_PAUSE_MS: u64 = 40;
+const WAIT_IDLE_MS: u64 = 500;
+/// A pause of 1.6 s ends the text.
+const PAUSE_SAMPLES: usize = SAMPLE_RATE * 8 / 5;
 
 // Two little-endian lengths, UTF-8 event, optional f32le for speaker attribution.
 /// The capture follows the Windows volume on some outputs: every model gets a leveled copy.
@@ -69,7 +78,7 @@ pub fn run() -> Result<()> {
         _ => return Err("unknown backend".into()),
     }
     let mut diar = if backend == "Vulkan" && speakers == "native" {
-        let weights = path.with_file_name("nemotron-3-diarization-f16.gguf");
+        let weights = path.with_file_name(DIARIZER);
         // SAFETY: the desktop verified both ASR and diarization assets.
         Some(unsafe { Diarizer::open(dll, &weights)? })
     } else {
@@ -121,14 +130,14 @@ pub fn run() -> Result<()> {
                 send(&json!({"updates":again,"samples":samples,"batch":[],"segments":null}), &[])?;
             }
             let wait_ms = if backend == "PCM" {
-                200
+                WAIT_PCM_MS
             } else if active && idle == 0 {
                 // Allow device jitter before padding a genuinely stopped endpoint.
-                120
+                WAIT_LATE_MS
             } else if active {
-                40
+                WAIT_PAUSE_MS
             } else {
-                500
+                WAIT_IDLE_MS
             };
             let packet = match rx.recv_timeout(Duration::from_millis(wait_ms)) {
                 Ok(p) => Some(p),
@@ -185,7 +194,7 @@ pub fn run() -> Result<()> {
                     updates.push(update);
                 }
             }
-            if idle >= SAMPLE_RATE * 8 / 5 {
+            if idle >= PAUSE_SAMPLES {
                 let tail = if let Some(mut s) = stream.take() {
                     vec![s.finalize()?]
                 } else {

@@ -2,7 +2,7 @@
      it installs and starts the app. The models and the settings stay when the app is removed. -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="$(Name)" Manufacturer="$(Publisher)" Version="$(Version)" UpgradeCode="$(Id)" Scope="perUser" Compressed="yes">
-    <!-- Windows compares only numbers, so preview 1 and preview 2 of 0.1.0 count as the same version. -->
+    <!-- A new build of the same version replaces the installed one too. -->
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of $(Name) is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Icon Id="AppIcon" SourceFile="$(Icon)" />

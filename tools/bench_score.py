@@ -4,7 +4,10 @@ import sys
 import unicodedata
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".cache/bench/site312"))  # bench_fetch.py packages
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bench_fetch import SITE  # noqa: E402
+
+sys.path.insert(0, str(SITE))
 import numpy as np  # noqa: E402
 from num2words import num2words  # noqa: E402
 from rapidfuzz.distance import Levenshtein  # noqa: E402

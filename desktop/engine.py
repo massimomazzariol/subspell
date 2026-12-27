@@ -2,6 +2,7 @@
 import hashlib
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -10,7 +11,7 @@ from live_subtitles.paths import DATA_DIR, MODELS_DIR
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGED = getattr(sys, "frozen", False)
 RUNTIME = (Path(sys.executable).parent if PACKAGED else ROOT) / "runtime"
-LIVE = RUNTIME / "ls-live.exe" if PACKAGED else ROOT / "target/release/ls-live.exe"
+LIVE = (RUNTIME if PACKAGED else Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "release") / "ls-live.exe"
 DLL = RUNTIME / "parakeet.dll"
 # The second pass: Cohere Transcribe 2.0 on transcribe.cpp 0.6.0.
 SECOND = RUNTIME / "second"
@@ -19,7 +20,7 @@ ASR = MODELS_DIR / "nemotron-3.5-asr-streaming-0.6b-f16.gguf"
 DIAR = MODELS_DIR / "nemotron-3-diarization-f16.gguf"  # the engine looks for it beside ASR
 COHERE = MODELS_DIR / "cohere-transcribe-2.0-Q8_0.gguf"
 HASHES = {
-    DLL: "3706ad42bc02233e1b8e07bdbf39856117373d947e29c3b5a00e224761cfaeb2",
+    DLL: "52074a1df336b448ecbb400426eb6f4b7b907faf9c3a51a9e7467f8fe7317c27",
     ASR: "b64413c3886edf2b45eb3e757f911f1bc8020b7cf157622cd0bd0452c6d84aac",
     DIAR: "3dca41a92162af6edf96276c4d2c397b034b55abf9eb2662a58cc7bc8c872683",
 }
@@ -45,6 +46,13 @@ SECOND_HASHES = {
 SECOND_ENV = dict(LS_SECOND_DLL=SECOND / "transcribe.dll", LS_SECOND_MODEL=COHERE, LS_SECOND_VOICE=VOICE)
 CHECKED = DATA_DIR / "checked-models.json"
 _VERIFIED = set()
+
+
+def reason(exc):
+    """What went wrong, for the window: the file name only, not the whole path that Windows errors carry."""
+    if isinstance(exc, OSError) and exc.filename:
+        return f"{Path(exc.filename).name}: {exc.strerror}"
+    return str(exc)
 
 
 def checked():

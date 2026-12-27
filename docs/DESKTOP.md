@@ -29,7 +29,7 @@ If the graphics card fails, the same live model runs on the processor. There, co
 | Libraries `parakeet.dll`, `second/` | `runtime` | `runtime` |
 | Models, 4 GB | `%LOCALAPPDATA%\Subspell\models` | the same |
 
-`desktop/store.py` downloads the models from fixed revisions on Hugging Face. Libraries and models are checked against the SHA-256 in `desktop/engine.py` before they are used. `python tools/bench_fetch.py second` fetches the libraries of the second pass.
+`desktop/store.py` downloads the models from fixed revisions on Hugging Face. Libraries and models are checked against the SHA-256 in `desktop/engine.py` before they are used. `python tools/bench_fetch.py second` fetches the libraries of the second pass, `packaging/parakeet.py` builds `parakeet.dll` from its public source.
 
 ## Build the installer
 
@@ -48,7 +48,7 @@ The result is an `.msi` in `dist`. It is not signed, so Windows SmartScreen warn
 
 ## Publish a version
 
-1. Raise `__version__` in `desktop/live_subtitles/__init__.py`, build, commit and push.
+1. Raise `__version__` in `desktop/live_subtitles/__init__.py` and `version` in `Cargo.toml`, build, commit and push.
 2. Create the release with the tag `v<version>` and the installer from `dist`.
 
 ## Settings window

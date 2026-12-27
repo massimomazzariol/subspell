@@ -13,7 +13,8 @@ from threading import Event, Thread
 import truststore
 from PySide6.QtCore import QObject, Signal
 
-from engine import ASR, COHERE, DIAR, HASHES, SECOND_HASHES, remember
+from engine import ASR, COHERE, DIAR, HASHES, SECOND_HASHES, reason, remember
+from live_subtitles import APP_NAME
 
 HUB = "https://huggingface.co/"
 # Fixed revisions: a file that changes there later cannot reach the app.
@@ -23,7 +24,7 @@ CHUNK, TIMEOUT_S = 1 << 20, 30
 TRIES, WAIT_S = 5, 3  # in a row without a single new byte
 TELL_S = 0.25  # between two progress reports
 SPARE = 500_000_000  # free space that stays on the disk
-AGENT = {"User-Agent": "subspell"}
+AGENT = {"User-Agent": APP_NAME.lower()}
 # Windows checks the certificate: Python alone does not know those a new PC has not needed yet.
 TRUST = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
 
@@ -154,6 +155,6 @@ class Downloads(QObject):
                     self.finished.emit(model.key)
             except (OSError, ValueError) as exc:
                 logging.warning("Download of %s failed: %s", model.name, exc)
-                self.errors[model.key] = "No connection" if isinstance(exc, urllib.error.URLError) else str(exc)
+                self.errors[model.key] = "No connection" if isinstance(exc, urllib.error.URLError) else reason(exc)
             self.current = self.waiting.pop(0) if self.waiting and not self.stop.is_set() else None
             self.changed.emit()

@@ -22,7 +22,7 @@ fn run() -> Result<()> {
     let pcm = if diagnostic {
         use std::io::Read;
         let mut bytes = Vec::new();
-        std::io::stdin().take(16_000 * 4 * 120 + 1).read_to_end(&mut bytes)?;
+        std::io::stdin().take((ls_core::SAMPLE_RATE * 4 * STDIN_S + 1) as u64).read_to_end(&mut bytes)?;
         ls_core::pcm_from_bytes(&bytes)?
     } else { read_pcm(Path::new(&args[2]))? };
     let start=Instant::now();
@@ -31,7 +31,7 @@ fn run() -> Result<()> {
     let load_ms=ms(start);
     let mut stream=model.start(language)?;
     let info=stream.info()?;
-    if info["kind"].as_str()!=Some("cache_aware") || info["frame_sec"].as_f64()!=Some(0.08) { return Err(format!("unexpected stream info: {info}").into()); }
+    if info["kind"].as_str()!=Some(ls_core::STREAM_KIND) || info["frame_sec"].as_f64()!=Some(ls_core::FRAME_S) { return Err(format!("unexpected stream info: {info}").into()); }
     let mut feed_ms=Vec::with_capacity(pcm.len().div_ceil(BLOCK));
     let mut trace:Vec<Value>=Vec::with_capacity(feed_ms.capacity());
     // Diagnostics: LS_POWER=eco|high sets Windows power throttling, LS_PACE_MS paces feeds like WASAPI.
@@ -48,7 +48,7 @@ fn run() -> Result<()> {
     let t=Instant::now(); let final_result=stream.finalize()?; let finalize_ms=ms(t);
     let processing_ms=ms(start);
     drop(stream); drop(model);
-    let mut report=json!({"implementation":"rust", "abi":11, "device_requested":"Vulkan0", "language":language,
+    let mut report=json!({"implementation":"rust", "abi":ls_core::ABI, "device_requested":"Vulkan0", "language":language,
       "sample_rate":SAMPLE_RATE,"samples":pcm.len(),"block_samples":BLOCK,"stream_info":info,
       "load_ms":load_ms,"feed_ms":feed_ms,"feed_p95_ms":percentile(&feed_ms,0.95),
       "finalize_ms":finalize_ms,"processing_ms":processing_ms,"trace":trace,"finalize":final_result});
@@ -64,4 +64,6 @@ fn run() -> Result<()> {
     println!("Rust replay: {} samples, {} feeds, P95 {:.3} ms, processing {:.3} ms", pcm.len(), trace.len(), percentile(&feed_ms,0.95), processing_ms);
     Ok(())
 }
+/// Longest sound taken from the standard input.
+const STDIN_S: usize = 120;
 fn main() { if let Err(e)=run() { eprintln!("ERROR: {e}"); std::process::exit(1); } }

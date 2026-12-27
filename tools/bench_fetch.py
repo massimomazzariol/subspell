@@ -15,14 +15,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BENCH = ROOT / ".cache/bench"
+SITE = BENCH / "site{}{}".format(*sys.version_info)  # packages of the test tools, for this Python
+VERSION = "0.6.0"  # of transcribe.cpp
 NATIVE = BENCH / "runtime/native/transcribe-native-windows-x86_64-cpu-vulkan"
 PACKAGES = ("numpy", "scipy", "soundfile", "num2words", "rapidfuzz", "psutil")
-RELEASE = "https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/"
+RELEASE = f"https://github.com/handy-computer/transcribe.cpp/releases/download/v{VERSION}/"
 RUNTIME = {
     "catalog.db": "b358236ef3a5d44a1a8eed747c0f25d05272a17755ca7d460e26f9c9d22b933e",
-    "transcribe-native-0.6.0-windows-x86_64-cpu-vulkan.tar.gz":
+    f"transcribe-native-{VERSION}-windows-x86_64-cpu-vulkan.tar.gz":
         "d30604227513b5b6545544940806379b5d4e2349efd47265d4db6611cdab453f",
-    "transcribe_cpp-0.6.0-py3-none-any.whl": "ff3d52a1ae704163a5340ff19c92842b8a9906ca44e1d87e4c5c2178b596d85f",
+    f"transcribe_cpp-{VERSION}-py3-none-any.whl": "ff3d52a1ae704163a5340ff19c92842b8a9906ca44e1d87e4c5c2178b596d85f",
 }
 HF = "https://huggingface.co/"
 # FLEURS test split (CC-BY-4.0), read speech. German first; the rest covers the other target languages.
@@ -68,7 +70,7 @@ def fetch(url, path, sha=None):
 
 
 def packages():
-    subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", BENCH / "site312", *PACKAGES], check=True)
+    subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", SITE, *PACKAGES], check=True)
 
 
 def runtime():

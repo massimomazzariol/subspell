@@ -12,7 +12,10 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".cache/bench/site312"))  # bench_fetch.py packages
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bench_fetch import SITE  # noqa: E402
+
+sys.path.insert(0, str(SITE))
 import numpy as np  # noqa: E402
 import soundfile as sf  # noqa: E402
 

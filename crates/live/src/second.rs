@@ -3,7 +3,7 @@
 //! captions. Utterances come from a voice detector and not from the first model's words, because a
 //! sentence the first model missed must be found too. See docs/EXPERIMENTS.md.
 use crate::alphabet::{Alphabet, alphabet, other_alphabet};
-use ls_core::{BLOCK, Result, SAMPLE_RATE};
+use ls_core::{BLOCK, Result, SAMPLE_RATE, captions::{PHRASE_WORDS, PREVIEW_WORDS}};
 use ls_inference::offline::{FRAME, Offline};
 use serde_json::{Value, json};
 use std::{
@@ -64,10 +64,8 @@ const SMALL_WORDS: [(&str, &str); 9] = [
 ];
 /// Small words needed before the language counts as known.
 const SURE_WORDS: usize = 3;
-/// Longest text sent to the translator again, as for the live words.
-const PHRASE_WORDS: usize = 24;
 /// From this many newer live words on, their translation is on screen and the corrected sentence comes too late for it.
-const MOVED_ON: usize = 5;
+const MOVED_ON: usize = PREVIEW_WORDS;
 /// Fewer words than this say little alone: the sentence before is translated with them.
 const FRAGMENT: usize = 3;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;

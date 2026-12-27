@@ -5,6 +5,11 @@ use std::{error::Error, path::Path};
 pub type Result<T> = std::result::Result<T, Box<dyn Error>>;
 pub const SAMPLE_RATE: usize = 16_000;
 pub const BLOCK: usize = 640;
+/// Version of the interface of parakeet.dll that this code was written for.
+pub const ABI: i32 = 11;
+/// What the library must say about the live model: its kind of stream and the length of a frame.
+pub const STREAM_KIND: &str = "cache_aware";
+pub const FRAME_S: f64 = 0.08;
 pub fn pcm_from_bytes(bytes: &[u8]) -> Result<Vec<f32>> {
     if bytes.is_empty() || bytes.len() % 4 != 0 {
         return Err("expected nonempty little-endian float32 PCM".into());
@@ -48,7 +53,7 @@ pub fn validate_result(value: &Value, feed: bool) -> Result<()> {
     if !value["text"].is_string() || !value["words"].is_array() || !value["events"].is_array()
         || !value["frame_sec"].is_number() || !value["eou"].is_number() || !value["eob"].is_number()
         || (feed && !value["pending"].is_array()) {
-        return Err("native result does not match the pinned ABI 11 cache-aware JSON contract".into());
+        return Err(format!("native result does not match the pinned ABI {ABI} cache-aware JSON contract").into());
     }
     Ok(())
 }

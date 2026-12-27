@@ -42,7 +42,7 @@ impl Api {
         }}; }
         let abi = symbol!("abi_version", unsafe extern "C" fn() -> c_int);
         let version = unsafe { abi() };
-        if version != 11 { return Err(format!("expected ABI 11, got {version}").into()); }
+        if version != ls_core::ABI { return Err(format!("expected ABI {}, got {version}", ls_core::ABI).into()); }
         Ok(Self {
             load: symbol!("load", Load), load_error: symbol!("load_error", ErrorGlobal),
             last_error: symbol!("last_error", ErrorContext), free: symbol!("free", Free),
@@ -95,7 +95,7 @@ impl Model {
         let samples: Vec<f32> = clips.concat();
         let n = c_int::try_from(clips.len())?;
         // The concatenation length equals the sum of `lengths`, the API precondition.
-        let raw = unsafe { (self.api.batch)(self.ctx.as_ptr(), samples.as_ptr(), lengths.as_ptr(), n, 16000, 0, lang.as_ptr()) };
+        let raw = unsafe { (self.api.batch)(self.ctx.as_ptr(), samples.as_ptr(), lengths.as_ptr(), n, ls_core::SAMPLE_RATE as c_int, 0, lang.as_ptr()) };
         let value = self.json(raw)?;
         if value.as_array().map(Vec::len) != Some(clips.len()) { return Err("native batch result does not match clip count".into()); }
         Ok(value)

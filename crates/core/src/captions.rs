@@ -1,5 +1,10 @@
 use serde_json::{Value, json};
 
+/// Longest text sent to the translator at once.
+pub const PHRASE_WORDS: usize = 24;
+/// An unfinished sentence is sent again after this many new words.
+pub const PREVIEW_WORDS: usize = 5;
+
 // Adapted from parakeet-rs 0.5.0 src/timestamps.rs format_sentence and
 // sentences_from_text (MIT, see ../../live/PARAKEET-RS-LICENSE). Append incrementally.
 fn append(sentence: &mut String, word: &str) -> bool {
@@ -77,11 +82,11 @@ impl Captions {
         let mut preview = false;
         for word in &committed {
             self.count += 1;
-            if append(&mut self.phrase, word[0].as_str().unwrap()) || self.count >= 24 {
+            if append(&mut self.phrase, word[0].as_str().unwrap()) || self.count >= PHRASE_WORDS {
                 finished.push(std::mem::take(&mut self.phrase));
                 self.count = 0;
                 preview = false;
-            } else if self.count.is_multiple_of(5) {
+            } else if self.count.is_multiple_of(PREVIEW_WORDS) {
                 preview = true;
             }
         }

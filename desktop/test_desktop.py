@@ -339,6 +339,15 @@ class DownloadTests(unittest.TestCase):
         self.assertFalse(self.model.installed or self.model.part.exists())
 
 
+class ReasonTests(unittest.TestCase):
+    def test_the_window_shows_no_folders(self):
+        from engine import reason
+        with self.assertRaises(OSError) as missing:
+            open(Path(__file__).with_name("missing.gguf"))
+        self.assertEqual(reason(missing.exception), "missing.gguf: No such file or directory")
+        self.assertEqual(reason(OSError("Not enough free disk space")), "Not enough free disk space")
+
+
 class RevisionTests(unittest.TestCase):
     def setUp(self):
         from types import SimpleNamespace
