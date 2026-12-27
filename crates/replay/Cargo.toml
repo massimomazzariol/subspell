@@ -1,0 +1,9 @@
+[package]
+name = "ls-replay"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+[dependencies]
+ls-core.workspace = true
+ls-inference.workspace = true
+serde_json.workspace = true

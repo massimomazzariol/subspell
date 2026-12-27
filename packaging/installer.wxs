@@ -1,0 +1,33 @@
+<!-- Built by build.py, which gives the names in $(...). For the current user, no administrator needed, no questions:
+     it installs and starts the app. The models and the settings stay when the app is removed. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="$(Name)" Manufacturer="$(Publisher)" Version="$(Version)" UpgradeCode="$(Id)" Scope="perUser" Compressed="yes">
+    <!-- Windows compares only numbers, so preview 1 and preview 2 of 0.1.0 count as the same version. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of $(Name) is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="AppIcon" SourceFile="$(Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="$(Url)" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="Programs" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="$(Name)" />
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="App">
+      <Files Directory="INSTALLFOLDER" Include="$(Source)\**" />
+      <Component Id="StartMenu" Directory="ProgramMenuFolder" Guid="*">
+        <Shortcut Id="AppShortcut" Name="$(Name)" Target="[INSTALLFOLDER]$(Name).exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+        <RegistryValue Root="HKCU" Key="Software\$(Data)" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <!-- Not in a silent installation. -->
+    <CustomAction Id="StartApp" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]$(Name).exe&quot;" Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="StartApp" After="InstallFinalize" Condition="NOT REMOVE AND UILevel &gt;= 3" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

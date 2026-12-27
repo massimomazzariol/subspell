@@ -1,0 +1,8 @@
+sample.wav joins four recordings of the FLEURS data set (test split), trimmed and adjusted in level.
+Source: https://huggingface.co/datasets/google/fleurs, Conneau et al., 2022.
+License: Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/
+
+en  4838660681321542582.wav  In the warm climate of the Middle East, the house was not so important.
+de  13619903763102250854.wav  Es hat uns die Eisenbahn, das Auto und viele andere Transportmittel gebracht.
+it  6832702604859897598.wav  Secondo lui le speculazioni non sono altro che "chiacchiere e idiozie politiche".
+fr  14206493875283087347.wav  Dans le climat chaud du Moyen-Orient, la maison n'était pas si importante.

@@ -1,0 +1,18 @@
+# Local-only research, recordings, source snapshots, private paths and upstream binaries
+/.migration/
+/research/evidence/
+/target/
+/target-*/
+/.cargo/
+/models/
+*.gguf
+*.onnx
+*.nemo
+*.safetensors
+/.cache/
+
+# Python, libraries of the engines, and builds
+/.venv/
+/runtime/
+/dist/
+__pycache__/
