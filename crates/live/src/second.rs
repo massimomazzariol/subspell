@@ -114,14 +114,20 @@ fn language_of(text: &str) -> Option<&'static str> {
     (found[0].0 >= SURE_WORDS && found[0].0 >= 2 * found[1].0).then_some(found[0].1)
 }
 
-fn read_floats(input: &mut impl Read, pcm: &mut Vec<f32>) -> std::io::Result<()> {
+/// How much the second model does. It travels with every block of sound, in the two highest bits of the length.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Work { All = 0, NoDrafts = 1, Nothing = 2 }
+const WORK_BITS: u32 = 30;
+
+fn read_floats(input: &mut impl Read, pcm: &mut Vec<f32>) -> std::io::Result<u32> {
     let mut size = [0; 4];
     input.read_exact(&mut size)?;
-    let mut bytes = vec![0; u32::from_le_bytes(size) as usize * 4];
+    let head = u32::from_le_bytes(size);
+    let mut bytes = vec![0; (head & ((1 << WORK_BITS) - 1)) as usize * 4];
     input.read_exact(&mut bytes)?;
     pcm.clear();
     pcm.extend(bytes.chunks_exact(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())));
-    Ok(())
+    Ok(head >> WORK_BITS)
 }
 
 fn say(value: &Value) -> Result<()> {
@@ -148,7 +154,7 @@ pub fn child(args: &[String]) -> Result<()> {
     let mut breath: Option<(usize, String, Option<String>)> = None; // the text up to the last breath
     let mut next = 0; // sample of the next draft
     let (mut cutter, mut kept, mut base, mut block) = (Cutter::default(), Vec::<f32>::new(), 0usize, Vec::new());
-    while read_floats(&mut input, &mut block).is_ok() {
+    while let Ok(work) = read_floats(&mut input, &mut block) {
         kept.extend(&block);
         for p in model.voice(&block)? {
             let (a, b, voice, draft) = match (cutter.push(p), cutter.so_far()) {
@@ -160,6 +166,7 @@ pub fn child(args: &[String]) -> Result<()> {
                 (None, Some((a, _, now))) if now - a >= samples(DRAFT_S) && now >= next => (a, now, 0., Some("speaking")),
                 _ => continue,
             };
+            if work >= if draft.is_some() { Work::NoDrafts } else { Work::Nothing } as u32 { continue; }
             let pcm = &kept[a.saturating_sub(samples(PAD_S)).max(base) - base..(b + samples(PAD_S)).min(base + kept.len()) - base];
             let began = std::time::Instant::now();
             let known = breath.take_if(|x| draft.is_none() && x.0 == b);
@@ -175,7 +182,7 @@ pub fn child(args: &[String]) -> Result<()> {
                 Ok((text, told)) => {
                     let heard = language_of(&text);
                     if draft.is_none() && b - a > samples(UNSURE_S) && heard.is_some() { spoken = heard; }
-                    let line = json!({"span":[a, b], "voice":voice, "text":text, "told":told, "draft":draft});
+                    let line = json!({"span":[a, b], "voice":voice, "text":text, "told":told, "draft":draft, "took_s":began.elapsed().as_secs_f64()});
                     if draft == Some("breath") { breath = Some((b, text, told)); }
                     line
                 }
@@ -277,7 +284,7 @@ struct Draft { id: f64, from: f64, until: f64, words: Vec<Word>, heard: Vec<Vec<
 /// The live side: feeds the child and turns its answers into caption updates.
 pub struct Second {
     child: Child,
-    tx: Option<SyncSender<Vec<f32>>>,
+    tx: Option<SyncSender<(Work, Vec<f32>)>>,
     rx: Receiver<Value>,
     recent: Vec<Word>,
     pending: Value,
@@ -298,10 +305,10 @@ impl Second {
         let mut child = Command::new(std::env::current_exe()?).args(["--second", dll, asr, vad, language])
             .stdin(Stdio::piped()).stdout(Stdio::piped()).creation_flags(CREATE_NO_WINDOW).spawn()?;
         let (mut input, output) = (child.stdin.take().ok_or("no pipe")?, child.stdout.take().ok_or("no pipe")?);
-        let (tx, blocks) = sync_channel::<Vec<f32>>(QUEUE_BLOCKS);
+        let (tx, blocks) = sync_channel::<(Work, Vec<f32>)>(QUEUE_BLOCKS);
         thread::spawn(move || {
-            for pcm in blocks {
-                let mut bytes = u32::try_from(pcm.len()).unwrap_or(0).to_le_bytes().to_vec();
+            for (work, pcm) in blocks {
+                let mut bytes = (u32::try_from(pcm.len()).unwrap_or(0) | (work as u32) << WORK_BITS).to_le_bytes().to_vec();
                 bytes.extend(pcm.iter().flat_map(|s| s.to_le_bytes()));
                 if input.write_all(&bytes).is_err() { break; }
             }
@@ -316,14 +323,17 @@ impl Second {
         Ok(Self::new(child, tx, rx))
     }
 
-    fn new(child: Child, tx: SyncSender<Vec<f32>>, rx: Receiver<Value>) -> Self {
+    fn new(child: Child, tx: SyncSender<(Work, Vec<f32>)>, rx: Receiver<Value>) -> Self {
         Self { child, tx: Some(tx), rx, recent: Vec::new(), pending: json!([]), held: Vec::new(), done: Vec::new(), draft: None, live_end: 0., context: String::new(),
-               report: json!({"ready":false,"applied":0,"drafts":0,"late":0,"kept":0,"short":0,"alphabet":0,"letters":0,"language":0,"errors":0,"added":[],"delay_s":[],"off":null}) }
+               report: json!({"ready":false,"applied":0,"drafts":0,"late":0,"kept":0,"short":0,"alphabet":0,"letters":0,"language":0,"errors":0,"added":[],"delay_s":[],"busy_s":0.,"runs":0,"off":null}) }
     }
 
+    pub fn pid(&self) -> u32 { self.child.id() }
+    pub fn ready(&self) -> bool { self.report["ready"] == true && self.report["off"].is_null() }
+
     /// Never waits: if the child falls 20 s behind it is given up and the live captions go on alone.
-    pub fn audio(&mut self, pcm: &[f32]) {
-        if let Some(tx) = &self.tx && tx.try_send(pcm.to_vec()).is_err() {
+    pub fn audio(&mut self, pcm: &[f32], work: Work) {
+        if let Some(tx) = &self.tx && tx.try_send((work, pcm.to_vec())).is_err() {
             self.tx = None;
             if self.report["off"].is_null() { self.report["off"] = json!("stopped or too slow"); }
         }
@@ -363,6 +373,10 @@ impl Second {
             if !answer["ready"].is_null() { self.report["ready"] = json!(true); }
             if !answer["off"].is_null() { self.report["off"] = answer["off"].clone(); }
             if !answer["error"].is_null() { self.count("errors"); }
+            if let Some(took) = answer["took_s"].as_f64() {
+                self.count("runs");
+                self.report["busy_s"] = json!(self.report["busy_s"].as_f64().unwrap_or(0.) + took);
+            }
             out.extend(self.answer(&answer, now));
         }
         out

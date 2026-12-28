@@ -3,4 +3,4 @@
 APP_NAME = "Subspell"        # settings, models and logs folders; the single-instance key
 DISPLAY_NAME = "Subspell"
 PUBLISHER, REPOSITORY = "Massimo Mazzariol", "https://github.com/massimomazzariol/subspell"
-__version__ = "0.1.0"
+__version__ = "0.1.1"

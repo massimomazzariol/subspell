@@ -2,6 +2,7 @@ mod alphabet;
 mod audio;
 #[cfg(windows)] mod desktop;
 mod leveler;
+mod load;
 #[cfg(windows)] mod capture;
 #[cfg(windows)] mod programs;
 #[cfg(windows)] mod second;

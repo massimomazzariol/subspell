@@ -16,6 +16,7 @@ from live_subtitles.captions import CaptionBuilder
 from live_subtitles.renderer import block_height, paint_captions, text_width_fn
 from live_subtitles.settings import PRESETS, matching_preset, preset_appearance
 from live_subtitles.settings_window import ColorButton, SettingsWindow, _guard_wheel
+from memory import Meter
 from store import MODELS
 from translation import PAIRS
 
@@ -73,7 +74,16 @@ ARROWS = (("sound", "live"), ("sound", "second"), ("sound", "voices"), ("live", 
 if not PAIRS:
     FLOW, ARROWS = FLOW[:-1], ARROWS[:-1]
 FLOW_COLUMNS, FLOW_ROWS, FLOW_BOX_H, FLOW_ROW_GAP, FLOW_COLUMN_GAP, ARROW = 3, 3, 52, 14, 56, 5
+FAINT = 0.5
 MODELS_REFRESH_MS = 1000
+# What a model does now. Lit ones work, waiting ones will soon.
+STATES = dict(checking="Checking the file…", loading="Loading into memory…", working="● In use", light="● In use, less often",
+              slow="Paused, the graphics card is too slow", failed="Stopped", card="Needs the graphics card")
+LIT, WAITING = ("working", "light"), ("checking", "loading")
+READY, STARTING = "Ready", "Starting…"
+USAGE = ("Memory", "Graphics memory", "Graphics card")
+TOGETHER, NOTHING = "Together", "0 MB"
+USAGE_W, USAGE_GAP = 120, 10
 GB, MB = 1e9, 1e6
 ICON_FONTS = ["Segoe Fluent Icons", "Segoe MDL2 Assets"]  # Windows 11, Windows 10
 TITLE_FONTS = "'Segoe UI Variable Display', 'Segoe UI'"
@@ -258,11 +268,11 @@ class Swatch(ColorButton):
 
 
 class Flow(QWidget):
-    """Which part gets the sound from where. The parts at work are drawn in the color of the page."""
+    """Which part gets the sound from where. Colored: at work. Dashed: switched on, but not at work yet. Faint: off."""
 
     def __init__(self, names):
         super().__init__()
-        self.names, self.working = names, set()
+        self.names, self.working, self.waiting = names, set(), set()
         self.setFixedHeight(FLOW_ROWS * FLOW_BOX_H + (FLOW_ROWS - 1) * FLOW_ROW_GAP + 2 * ROW_PAD)
         self.setAccessibleName("How it works")
         self.setAccessibleDescription("The sound goes to three models at once: one writes the words, one corrects them, "
@@ -276,8 +286,9 @@ class Flow(QWidget):
         boxes = {key: QRectF(1 + col * (width + FLOW_COLUMN_GAP), ROW_PAD + row * (FLOW_BOX_H + FLOW_ROW_GAP), width, FLOW_BOX_H)
                  for key, _, col, row in FLOW}
         for a, b in ARROWS:
-            color = accent if {a, b} <= self.working else QColor(c["off"])
-            p.setPen(QPen(color, 1.5))
+            lit = {a, b} <= self.working
+            p.setOpacity(1 if lit else FAINT)
+            p.setPen(QPen(accent if lit else QColor(c["off"]), 1.5))
             one, two = boxes[a], boxes[b]
             if one.left() == two.left():
                 start, end = QPointF(one.center().x(), one.bottom()), QPointF(two.center().x(), two.top())
@@ -290,8 +301,10 @@ class Flow(QWidget):
             p.drawPolyline([start, QPointF(bend, start.y()), QPointF(bend, end.y()), end])
             p.drawPolyline([end + QPointF(-ARROW, -ARROW), end, end + QPointF(-ARROW, ARROW)])
         for key, title, *_ in FLOW:
-            box, on = boxes[key], key in self.working
-            p.setPen(QPen(accent if on else QColor(c["line"]), 2 if on else 1))
+            box, on, soon = boxes[key], key in self.working, key in self.waiting
+            p.setOpacity(1 if on or soon else FAINT)
+            p.setPen(QPen(accent if on or soon else QColor(c["off"]), 2 if on else 1,
+                          Qt.PenStyle.DashLine if soon and not on else Qt.PenStyle.SolidLine))
             p.setBrush(QColor(c["window"]))
             p.drawRoundedRect(box, RADIUS, RADIUS)
             name = self.names.get(key, "")
@@ -406,8 +419,11 @@ class SettingsView(SettingsWindow):
         self.set_sample(False)
         self.preview = Preview(settings)
         self.model_status = hint("")
-        self.working = set  # who owns the engine replaces it: the parts at work now
-        self.models_timer = QTimer(self, interval=MODELS_REFRESH_MS, timeout=self.show_models)
+        # Who owns the engine replaces these: what the models do now, and the processes behind them with the delay.
+        self.parts = dict
+        self.usage = lambda: ({}, None)
+        self.meter = None
+        self.models_timer = QTimer(self, interval=MODELS_REFRESH_MS, timeout=self.show_now)
 
         self.title = QLabel(objectName="title")
         text = QVBoxLayout()
@@ -464,6 +480,8 @@ class SettingsView(SettingsWindow):
         on = PAGES[row][0] == "models"
         self.models_timer.start() if on else self.models_timer.stop()
         self._theme()
+        if on:
+            self.show_usage()
 
     def _theme(self):
         accent = shade(PAGES[self.pages.currentRow()])
@@ -495,7 +513,8 @@ class SettingsView(SettingsWindow):
     def set_state(self, state, detail):
         self.listen.setChecked(state in RUNNING)
         # The first part says what is heard, the rest names engines: that is on the models page.
-        self.state_label.setText(OFF_TEXT if state == "off" else detail.split("·")[0].strip() or "Starting…")
+        self.state_label.setText(OFF_TEXT if state == "off" else detail.split("·")[0].strip() or STARTING)
+        self.show_models()
 
     def set_sample(self, on, left=None):
         stop = f"Stop ({left} s)" if left else "Stop"
@@ -630,25 +649,38 @@ class SettingsView(SettingsWindow):
         page = Rows()
         self.get_all = QPushButton(clicked=lambda: self.downloads.add(MODELS))
         page.card("Models", "They do the listening. Downloaded once from Hugging Face, then used only on this PC.")
-        self.model_labels, self.model_buttons = {}, {}
+        self.model_labels, self.model_buttons, self.model_switches = {}, {}, {}
         for model in MODELS:
             box = QWidget()
             line = QHBoxLayout(box)
             line.setContentsMargins(0, 0, 0, 0)
-            label, button = QLabel(), QPushButton()
+            label, button, switch = QLabel(), QPushButton(), Switch()
             button.clicked.connect(lambda _, m=model: self._model_clicked(m))
-            line.addWidget(label)
-            line.addWidget(button)
-            self.model_labels[model.key], self.model_buttons[model.key] = label, button
+            switch.setAccessibleName(model.name)
+            switch.clicked.connect(lambda on, m=model: self._model_turned(m, on))
+            for widget in (label, button, switch):
+                line.addWidget(widget)
+            self.model_labels[model.key], self.model_buttons[model.key], self.model_switches[model.key] = label, button, switch
             page.row(f"{model.name}, {size_text(model.size)}", box, model.what)
         self.missing = page.row("Get everything", self.get_all, "The first one alone is enough to start.")
         page.row("Folder", QPushButton("Open", clicked=self._open_models), "Where the downloaded models are.")
-        page.card("How it works", "The parts at work now are colored.")
+        page.card("How it works", "Colored: at work. Dashed: on, but not at work yet. Faint: off.")
         self.flow = Flow({model.key: model.name for model in MODELS})
         page.col.addWidget(self.flow)
         page.col.addWidget(self.model_status)
         self.model_status.setContentsMargins(0, 0, 0, ROW_PAD)
         self.model_status.hide()
+        page.card("In use now", "What this app takes from the PC, once a second.")
+        self.usage_grid = QGridLayout(horizontalSpacing=TEXT_GAP, verticalSpacing=USAGE_GAP)
+        self.usage_grid.setContentsMargins(0, ROW_PAD, 0, ROW_PAD)
+        self.usage_grid.setColumnStretch(0, 1)
+        page.col.addLayout(self.usage_grid)
+        for column, title in enumerate(USAGE, 1):
+            self.usage_grid.setColumnMinimumWidth(column, USAGE_W)
+            self.usage_grid.addWidget(hint(title), 0, column)
+        self.usage_rows = []
+        self.late = QLabel()
+        page.row("Delay of the words", self.late, "How long the newest sound waited for its words.")
         return page
 
     def _open_models(self):
@@ -659,28 +691,72 @@ class SettingsView(SettingsWindow):
         d = self.downloads
         d.cancel() if model is d.current or model in d.waiting else d.add([model])
 
+    def _model_turned(self, model, on):
+        self.turn(model.key, on)
+        self.show_models()
+
+    def is_on(self, key):
+        return False
+
+    def turn(self, key, on):
+        pass
+
+    def show_now(self):
+        self.show_models()
+        self.show_usage()
+
+    def show_usage(self):
+        """The numbers of the Windows Task Manager, for the processes of this app only."""
+        if not self.isVisible():
+            return
+        self.meter = self.meter or Meter()
+        processes, late = self.usage()
+        found = self.meter.read(processes.values())
+        rows = [(name, found[pid]) for name, pid in processes.items()]
+        rows.append((TOGETHER, [sum(column) for column in zip(*found.values())] or [0] * len(USAGE)))
+        while len(self.usage_rows) < len(rows):
+            labels = [QLabel() for _ in range(1 + len(USAGE))]
+            for column, label in enumerate(labels):
+                self.usage_grid.addWidget(label, 1 + len(self.usage_rows), column)
+            self.usage_rows.append(labels)
+        for i, labels in enumerate(self.usage_rows):
+            name, (memory, graphics, load) = rows[i] if i < len(rows) else ("", (0, 0, 0))
+            texts = (name, *(size_text(size) if size else NOTHING for size in (memory, graphics)), f"{min(100, load):.0f} %") if name else [""] * len(labels)
+            for label, text in zip(labels, texts):
+                label.setText(f"<b>{text}</b>" if name == TOGETHER else text)
+                label.setVisible(bool(name))
+        self.late.setText("Off" if late is None else f"{late:.1f} s")
+
     def show_models(self):
-        working, d = self.working(), self.downloads
+        parts, d = self.parts(), self.downloads
+        on = {model.key for model in MODELS if model.installed and self.is_on(model.key)}
+        parts = {key: state for key, state in parts.items() if key in on or key not in self.model_labels}
+        working = {key for key, state in parts.items() if state in LIT}
         self.flow.working = ({key for key in working if key in self.model_labels} | {"sound", "subtitles"}
-                             | ({"translation"} if any("_" in key for key in working) else set())) if working else set()
+                             | ({"translation"} if any("_" in key for key in working) else set())) if "live" in working else set()
+        self.flow.waiting = {key for key in on if parts.get(key, "loading") in WAITING}
         self.flow.update()
         accent = shade(next(page for page in PAGES if page[0] == "models")).name()
         for model in MODELS:
-            button = self.model_buttons[model.key]
+            button, switch, state = self.model_buttons[model.key], self.model_switches[model.key], parts.get(model.key)
             loading = d and model is d.current
             queued = d and model in d.waiting
-            if model.key in working:
-                text, color = "● In use", accent
+            if state:
+                text, color = STATES[state], accent if state in LIT + WAITING else colors()["hint"]
             elif loading:
                 text, color = f"{d.done.get(model.key, 0) / model.size:.0%}", accent
             elif model.installed:
-                text, color = "Installed", colors()["hint"]
+                # Without a state the engine is off, or it starts again in a moment.
+                text = "" if model.key not in on else STARTING if "live" in on else READY
+                color = colors()["hint"]
             else:
                 text, color = "Waiting" if queued else (d.errors.get(model.key, "") if d else ""), colors()["hint"]
             self.model_labels[model.key].setText(f'<span style="color:{color}">{text}</span>')
             button.setText("Stop" if loading or queued else "Go on" if model.part.exists() else "Download")
             button.setAccessibleName(f"{button.text()} {model.name}")
             button.setVisible(not model.installed)
+            switch.setVisible(model.installed)
+            switch.setChecked(model.key in on)
         left = [m for m in MODELS if not m.installed]
         self.missing.setVisible(len(left) > 1 and not (d and d.current))
         self.get_all.setText(f"Download all, {size_text(sum(m.size for m in left))}")

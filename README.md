@@ -21,14 +21,14 @@
 
 ## Install it
 
-1. Open the [latest release](https://github.com/massimomazzariol/subspell/releases/latest), download the `.msi` file (49 MB) and start it. It asks nothing, needs no administrator and opens the app when it is done.
+1. Open the [latest release](https://github.com/massimomazzariol/subspell/releases/latest), download the `.msi` file (40 MB) and start it. It asks nothing, needs no administrator and opens the app when it is done.
 2. Windows warns, because the file is not signed: **More info**, then **Run anyway**.
-3. In the app, at **Models**, press **Download all** (4 GB, only once).
+3. In the app, at **Models**, press **Download all** (2.5 GB, only once).
 4. Go to **Listening**, turn on the switch and press **Play a sample**.
 5. Drag the captions where you want them.
 
 > [!NOTE]
-> Tested on one computer so far. What comes next: [Roadmap](docs/ROADMAP.md).
+> Measured on one computer, and tried on a laptop with a Radeon 780M. What comes next: [Roadmap](docs/ROADMAP.md).
 
 ## Use it
 
@@ -87,9 +87,9 @@ Measured so far: mostly German, less English, Italian and French, a few clips of
 ## What it needs
 
 - Windows 11.
-- A graphics card with Vulkan and about 4 GB of free memory. Without correction 1.7 GB is enough. Without a suitable card the processor takes over, without correction and voice colors.
-- 4.5 GB of free disk space.
-- Tested on one AMD card only. NVIDIA and Intel should work, nobody has tried yet.
+- A graphics card with Vulkan and about 2.6 GB of free memory. Without correction 1.2 GB is enough. If the card is too slow for everything, the app does less by itself, so that the words stay in time. Without a suitable card the processor takes over, without correction and voice colors.
+- 3 GB of free disk space.
+- Tried on two AMD graphics parts only. NVIDIA and Intel should work, nobody has tried yet.
 
 ## Run it from source
 
@@ -108,6 +108,7 @@ To build the app folder and the installer: [How it works](docs/DESKTOP.md#build-
 | | |
 |---|---|
 | [Guide](docs/GUIDE.md) | Settings, problems, privacy |
+| [Changelog](CHANGELOG.md) | What changed in each version |
 | [Roadmap](docs/ROADMAP.md) | What comes next |
 | [How it works](docs/DESKTOP.md) | From sound to caption, tests, sources and licenses |
 | [Experiments](docs/EXPERIMENTS.md) | Every measurement and why each model was chosen |

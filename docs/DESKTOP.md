@@ -15,6 +15,7 @@ If the graphics card fails, the same live model runs on the processor. There, co
 ## Correction
 
 - While someone speaks, the sentence is written again every second and at every breath of 0.2 s. Only words that two drafts in a row wrote alike are shown. After the pause comes the final text.
+- If the graphics card is slow or busy, parts are given up so that the live words stay in time (`load.rs`): first these drafts, then the voice colors, then the correction.
 - A sentence ends after 0.5 s without a voice, after 0.2 s once it is 10 s long, and at 20 s at the latest.
 - 14 languages. In any other the live text stays.
 - Sounds under 0.6 s that only the second model heard are dropped, and so are single words in another alphabet.
@@ -27,7 +28,7 @@ If the graphics card fails, the same live model runs on the processor. There, co
 |---|---|---|
 | Engine `ls-live.exe` | `target/release` | `runtime` beside the app |
 | Libraries `parakeet.dll`, `second/` | `runtime` | `runtime` |
-| Models, 4 GB | `%LOCALAPPDATA%\Subspell\models` | the same |
+| Models, 2.5 GB | `%LOCALAPPDATA%\Subspell\models` | the same |
 
 `desktop/store.py` downloads the models from fixed revisions on Hugging Face. Libraries and models are checked against the SHA-256 in `desktop/engine.py` before they are used. `python tools/bench_fetch.py second` fetches the libraries of the second pass, `packaging/parakeet.py` builds `parakeet.dll` from its public source.
 
@@ -48,7 +49,7 @@ The result is an `.msi` in `dist`. It is not signed, so Windows SmartScreen warn
 
 ## Publish a version
 
-1. Raise `__version__` in `desktop/live_subtitles/__init__.py` and `version` in `Cargo.toml`, build, commit and push.
+1. Raise `__version__` in `desktop/live_subtitles/__init__.py` and `version` in `Cargo.toml`, write what changed in `CHANGELOG.md`, build, commit and push.
 2. Create the release with the tag `v<version>` and the installer from `dist`.
 
 ## Settings window

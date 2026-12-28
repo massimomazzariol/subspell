@@ -53,13 +53,26 @@ class Model:
 
 
 MODELS = (
-    Model("live", "Nemotron 3.5", "Writes each word at once, in 32 languages. By NVIDIA. Needed.", ASR, 1_484_324_992, HASHES[ASR],
+    Model("live", "Nemotron 3.5", "Writes each word at once, in 32 languages. By NVIDIA. Needed.", ASR, 983_696_512, HASHES[ASR],
           NVIDIA + ASR.name, needed=True),
     Model("second", "Cohere Transcribe 2.0", "Corrects the words, with far fewer mistakes, in 14 languages. By Cohere.", COHERE,
-          2_352_361_856, SECOND_HASHES[COHERE], COHERE_AT + COHERE.name),
-    Model("voices", "Nemotron 3 diarization", "Tells the voices apart, for the colors. By NVIDIA.", DIAR, 200_715_584, HASHES[DIAR],
+          1_404_711_296, SECOND_HASHES[COHERE], COHERE_AT + COHERE.name),
+    Model("voices", "Nemotron 3 diarization", "Tells the voices apart, for the colors. By NVIDIA.", DIAR, 108_674_624, HASHES[DIAR],
           NVIDIA + DIAR.name),
 )
+
+# The larger files of version 0.1.0. They make as many mistakes, so they go as soon as the smaller ones are here.
+REPLACED = {ASR: "nemotron-3.5-asr-streaming-0.6b-f16.gguf", DIAR: "nemotron-3-diarization-f16.gguf",
+            COHERE: "cohere-transcribe-2.0-Q8_0.gguf"}
+
+
+def tidy():
+    for path, old in REPLACED.items():
+        try:
+            if path.is_file():
+                path.with_name(old).unlink(missing_ok=True)
+        except OSError as exc:
+            logging.warning("An old model stays: %s", exc)
 
 
 def fetch(model, tell=lambda done: None, stopped=lambda: False):
@@ -113,6 +126,7 @@ def fetch(model, tell=lambda done: None, stopped=lambda: False):
         raise ValueError("The download was damaged. Try again.")
     part.replace(model.path)
     remember(model.path, model.sha)
+    tidy()
     return True
 
 

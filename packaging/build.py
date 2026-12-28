@@ -23,6 +23,9 @@ COMPILER = Path(os.environ.get("WIX", ROOT / ".cache/wix/wix.exe"))
 # What parakeet.dll and transcribe.dll need and a fresh Windows does not have.
 REDIST_FILES = ("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "vcomp140.dll")
 UNUSED = ("ctranslate2", "sentencepiece", "numpy", "yaml", "tkinter", "unittest")
+# Parts of Qt that PyInstaller adds and this app never loads: pictures from files, web encryption, drawing without a graphics card.
+UNUSED_QT = ("opengl32sw.dll", "Qt6Svg.dll", "translations", "plugins/generic", "plugins/iconengines", "plugins/imageformats", "plugins/networkinformation",
+             "plugins/tls", "plugins/platforms/qdirect2d.dll", "plugins/platforms/qminimal.dll", "plugins/platforms/qoffscreen.dll")
 INSTALLER_ID = "7E0B6C52-3B0D-4E0E-9C57-5D2B8E6A41F3"  # never change it: Windows tells by it that a new version replaces the old one
 ICON_SIZES = (16, 20, 24, 32, 48, 64, 128, 256)
 CARGO = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
@@ -97,6 +100,9 @@ def folder():
                     f"--icon={WORK / 'app.ico'}", f"--distpath={DIST}", f"--workpath={WORK}", f"--specpath={WORK}", *data,
                     *(f"--exclude-module={name}" for name in UNUSED), str(ROOT / "desktop/main.py")],
                    cwd=ROOT, check=True, env=os.environ | {"PATH": path})
+    for part in UNUSED_QT:
+        path = APP / "_internal/PySide6" / part
+        shutil.rmtree(path) if path.is_dir() else path.unlink()
     runtime = APP / "runtime"
     (runtime / SECOND.name).mkdir(parents=True)
     # Only the files the app checks, and only if they are the tested ones.

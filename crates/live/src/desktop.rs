@@ -1,4 +1,4 @@
-use crate::{alphabet, audio::QUEUE_BLOCKS, capture, leveler::Leveler, second::Second};
+use crate::{alphabet, audio::QUEUE_BLOCKS, capture, leveler::Leveler, load::{Load, Part}, second::{Second, Work}};
 use ls_core::{BLOCK, Result, SAMPLE_RATE, captions::Captions};
 use ls_inference::{Model, diar::Diarizer, nemo::Nemo};
 use serde_json::{Value, json};
@@ -17,12 +17,21 @@ use std::{
 /// Device name of the test source: `file:<speed>:<raw f32 file>`. No Windows device name holds a colon first.
 const TEST_SOURCE: &str = "file:";
 /// Voice model, beside the live model: DIAR in desktop/engine.py.
-const DIARIZER: &str = "nemotron-3-diarization-f16.gguf";
+const DIARIZER: &str = "nemotron-3-diarization-q8_0.gguf";
 /// Longest wait for sound: only recording, right after sound (devices may be a little late), in a pause, and when all is over.
 const WAIT_PCM_MS: u64 = 200;
 const WAIT_LATE_MS: u64 = 120;
 const WAIT_PAUSE_MS: u64 = 40;
 const WAIT_IDLE_MS: u64 = 500;
+/// Silence the live model hears first: it prepares the graphics card, then it is timed.
+const WARM_BLOCKS: usize = 10;
+const TIMED_BLOCKS: usize = 50;
+/// A live model that alone needs more than this share of the time is on a slow card: no drafts, and voices in longer steps.
+const SLOW_SHARE: f64 = 0.25;
+/// Steps of the voice model: PARAKEET_DIAR_LATENCY_ULTRA_LOW (0.32 s) and _LOW (1.04 s, a third of the work).
+const VOICES_FAST: i32 = 3;
+const VOICES_SLOW: i32 = 1;
+const VOICES_SLOW_LATER_S: f64 = 1.04 - 0.32;
 /// A pause of 1.6 s ends the text.
 const PAUSE_SAMPLES: usize = SAMPLE_RATE * 8 / 5;
 
@@ -60,15 +69,24 @@ pub fn run() -> Result<()> {
     let (dll, path) = (Path::new(dll), Path::new(path));
     let mut model = None;
     let mut nemo = None;
+    let mut share = 0.;
+    let test = device.strip_prefix(TEST_SOURCE).and_then(|n| n.split_once(':'));
     // SAFETY: the desktop verifies the local pinned DLL and model before launch.
     match backend.as_str() {
         "Vulkan" => {
             let mut m = unsafe { Model::open_trusted(dll, path)? };
             {
                 let mut warm = m.start(language)?;
-                for _ in 0..10 {
+                for _ in 0..WARM_BLOCKS {
                     warm.feed(&[0.; BLOCK])?;
                 }
+                let begin = Instant::now();
+                for _ in 0..TIMED_BLOCKS {
+                    warm.feed(&[0.; BLOCK])?;
+                }
+                // A test at four times the speed has a quarter of the time.
+                let speed: f64 = test.and_then(|t| t.0.parse().ok()).unwrap_or(1.);
+                share = begin.elapsed().as_secs_f64() * speed * SAMPLE_RATE as f64 / (TIMED_BLOCKS * BLOCK) as f64;
                 warm.finalize()?;
             }
             model = Some(m);
@@ -77,10 +95,11 @@ pub fn run() -> Result<()> {
         "PCM" => (),
         _ => return Err("unknown backend".into()),
     }
+    let slow = share > SLOW_SHARE;
     let mut diar = if backend == "Vulkan" && speakers == "native" {
         let weights = path.with_file_name(DIARIZER);
         // SAFETY: the desktop verified both ASR and diarization assets.
-        Some(unsafe { Diarizer::open(dll, &weights)? })
+        Some(unsafe { Diarizer::open(dll, &weights, if slow { VOICES_SLOW } else { VOICES_FAST })? })
     } else {
         None
     };
@@ -90,6 +109,12 @@ pub fn run() -> Result<()> {
             .inspect_err(|e| ls_core::warn(format_args!("WARNING: second pass off: {e}"))).ok(),
         _ => None,
     };
+    let mut parts = Vec::new();
+    if second.is_some() { parts.push(Part::Drafts); }
+    if diar.is_some() { parts.push(Part::Voices); }
+    if second.is_some() { parts.push(Part::Correction); }
+    let mut load = Load::new(parts, slow);
+    let mut told = None;
     let stopping = Arc::new(AtomicBool::new(false));
     let stop = stopping.clone();
     thread::spawn(move || {
@@ -129,6 +154,15 @@ pub fn run() -> Result<()> {
             if !again.is_empty() {
                 send(&json!({"updates":again,"samples":samples,"batch":[],"segments":null}), &[])?;
             }
+            // Null once it stopped, false while it loads.
+            let ready = second.as_ref().filter(|s| s.report["off"].is_null()).map(Second::ready);
+            if told != Some((ready, load.given_up().len())) {
+                told = Some((ready, load.given_up().len()));
+                let given_up: Vec<_> = load.given_up().iter().map(|p| p.name()).collect();
+                send(&json!({"status":{"correcting":ready,"pid":second.as_ref().map(Second::pid),"given_up":given_up,
+                    "off":second.as_ref().map(|s| &s.report["off"]),
+                    "share":share,"voices_later_s":if slow { VOICES_SLOW_LATER_S } else { 0. }}}), &[])?;
+            }
             let wait_ms = if backend == "PCM" {
                 WAIT_PCM_MS
             } else if active && idle == 0 {
@@ -152,6 +186,10 @@ pub fn run() -> Result<()> {
             let queue_ms = packet
                 .as_ref()
                 .map_or(0., |p| p.arrived.elapsed().as_secs_f64() * 1000.);
+            // Loading the second model takes the card for a moment: that says nothing about later.
+            if packet.is_some() && second.as_ref().is_none_or(|s| s.ready() || !s.report["off"].is_null()) && load.note(queue_ms, Instant::now()) && !load.has(Part::Voices) {
+                diar = None;
+            }
             let mut pcm = if let Some(p) = &packet {
                 &p.pcm[..p.len]
             } else {
@@ -187,7 +225,7 @@ pub fn run() -> Result<()> {
                 nemo.as_mut().unwrap().feed(pcm)?
             };
             if let Some(s) = &mut second {
-                s.audio(pcm);
+                s.audio(pcm, if load.has(Part::Drafts) { Work::All } else if load.has(Part::Correction) { Work::NoDrafts } else { Work::Nothing });
             }
             for result in results {
                 if let Some(update) = captions.update(&result, offset, false) {
@@ -244,7 +282,7 @@ pub fn run() -> Result<()> {
     let report = worker.join().map_err(|_| "capture panicked")??;
     send(&json!({"capture": report,"batch":batch,"synthetic":synthetic,"gain_db":leveler.gain_db(),
                  "second":second.as_ref().map(|s| &s.report),
-                 "ipc_ms":ipc.as_secs_f64()*1000.}), &[])?;
+                 "share":share,"given_up":load.given_up().iter().map(|p| p.name()).collect::<Vec<_>>(),"ipc_ms":ipc.as_secs_f64()*1000.}), &[])?;
     if let Some(error) = report["error"].as_str() {
         return Err(error.to_owned().into());
     }

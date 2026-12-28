@@ -4,6 +4,38 @@ Every trial that shaped the product, including the ones that failed. Newest firs
 
 PC for all measurements: Windows 11, Radeon RX 6900 XT 16 GB, i9-13900KF.
 
+## 2026-12-28: a slow graphics card, and less memory (built)
+
+On a laptop with a Radeon 780M the captions of 0.1.0 fell behind after about 20 s. Nothing could be measured there. A test that plays the sound six times as fast leaves the graphics card a sixth of the time, and shows the same: podcast, 3 min, all three models.
+
+| | Words late, median | slowest 10 % | Wrong words |
+|---|---|---|---|
+| 0.1.0, six times | 2.83 s | 2.99 s | 9.8 % |
+| Now, six times | 0.02 s | 0.06 s | 8.5 % |
+| Now, nine times | 0.06 s | 0.49 s | 8.5 % |
+
+- **Cause:** the sentence is written again every second while it grows, up to 20 s long. That took 250 ms of graphics time for each second of sound, more than the other two models together (about 200).
+- **At the start** the live model is timed on 2 s of silence. If it needs more than a quarter of the time, there are no drafts, and the voices are told apart in steps of 1.04 s instead of 0.32 s, a third of the work. 95 % of the time is then given to the same voices as before.
+- **While it runs,** when sound waits longer than 0.6 s for over a second, the drafts go first, then the voice colors, then the correction. At nine times the speed the voices went after 38 s of sound, and the correction stayed. Drafts and correction are tried again after a minute without delay.
+- On a fast card nothing changes: nothing given up at normal and at twice the speed.
+
+**Smaller model files.** Each model exists in several sizes. Wrong words in percent:
+
+| Model | Audio | Before | Smaller |
+|---|---|---|---|
+| Live, Nemotron 3.5 | 8 sets, 3503 words, real engine | 14.9 (f16) | **14.9 (q8_0)**, 15.0 (q4_k) |
+| Correction, Cohere | 17 sets, 327 min | 7.36 (Q8_0) | 7.38 (Q5_K_M), **7.39 (Q4_K_M)** |
+
+The voice model in q8_0 gives 99.5 % of the time to the same voices as in f16 (109 s, two recordings). The live model in q4_k would save 250 MiB more, but made more mistakes in the English film (31.3 against 24.2 %, only 198 words), so it was not taken.
+
+| | 0.1.0 | Now |
+|---|---|---|
+| Download | 4.0 GB | 2.5 GB |
+| Graphics memory, all models | 4117 MiB | 2594 MiB |
+| Graphics memory, without correction | 1702 MiB | 1139 MiB |
+
+Not measured: the 780M itself.
+
 ## 2026-12-25: correcting while someone still speaks (built)
 
 Until now a sentence was corrected only after a pause, so in long sentences wrong words stayed for up to 20 s. Now Cohere writes the utterance again every second while it goes on, and at every breath of 0.2 s. While someone speaks, only words that two drafts in a row wrote alike are shown. If the live model hears nothing for 2 s, the drafts are shown without it. The final text after the pause is made as before.

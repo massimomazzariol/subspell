@@ -244,26 +244,97 @@ class ListenToTests(unittest.TestCase):
 
 
 class ModelsPageTests(unittest.TestCase):
-    def test_shows_what_is_installed_and_what_works(self):
+    STATUS = dict(correcting=False, pid=7, given_up=[], off=None, voices_later_s=0.)
+
+    def test_switches_states_and_usage(self):
+        import store, tempfile
         from types import SimpleNamespace
+        from native import Session
         qt = main.app.QApplication.instance() or main.app.QApplication([])
-        window = main.Settings(main.app.settings_mod.Settings(), lambda: [])
-        self.assertTrue(all("In use" not in label.text() for label in window.model_labels.values()))
-        desktop = SimpleNamespace(state="live", translation=SimpleNamespace(loaded={"de_it": object()}), live=SimpleNamespace(
-            backend="Vulkan", recognizer=SimpleNamespace(correcting=True, speakers=False)))
-        self.assertEqual(main.Desktop.working(desktop), {"live", "second", "de_it"})
-        window.working = lambda: main.Desktop.working(desktop)
-        window.show_page("models")
-        self.assertTrue(window.listen.isHidden(), "the main switch is on the first page only")
-        window.show_page("listening")
-        self.assertFalse(window.listen.isHidden())
-        window.show_page("models")
-        self.assertEqual(window.flow.working, {"sound", "live", "second", "translation", "subtitles"})
-        self.assertIn("In use", window.model_labels["second"].text())
-        self.assertNotIn("In use", window.model_labels["voices"].text())
-        desktop.state = "off"
-        self.assertEqual(main.Desktop.working(desktop), set())
-        discard(window)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        options = main.QSettings(str(Path(tmp.name) / "o.ini"), main.QSettings.IniFormat)
+        installed = patch.object(store.Model, "installed", True)
+        installed.start()
+        self.addCleanup(installed.stop)
+        with patch.object(main, "OPTIONS", options):
+            window = main.Settings(main.app.settings_mod.Settings(), lambda: [])
+            changed, asked = [], []
+            window.changed.connect(changed.append)
+            window.listen_requested.connect(lambda: asked.append(True))
+            controller = SimpleNamespace(backend="Vulkan", speakers=True, second=True, muted=False, _gen=1,
+                                         s=main.app.settings_mod.Settings(), engine_label="", state=SimpleNamespace(emit=lambda *a: None))
+            session = Session(controller, 1)
+            desktop = SimpleNamespace(translation=SimpleNamespace(loaded={"de_it": object()}), live=SimpleNamespace(recognizer=None))
+            window.parts = lambda: main.Desktop.parts(desktop)
+            text = lambda key: window.model_labels[key].text()  # noqa: E731
+            window.show_page("models")
+            self.assertTrue(window.listen.isHidden(), "the main switch is on the first page only")
+            self.assertIn("Ready", text("second"))
+            self.assertEqual((window.flow.working, window.flow.waiting), (set(), {"second", "voices"}))
+
+            window.model_switches["live"].click()
+            self.assertEqual(asked, [True])
+            desktop.live.recognizer = session
+            window.set_state("loading", "")
+            self.assertTrue(window.model_switches["live"].isChecked())
+            self.assertIn("Checking", text("live"))
+            session.parts = dict.fromkeys(session.parts, "loading")
+            window.show_models()
+            self.assertIn("Loading into memory", text("second"))
+            self.assertEqual(window.flow.working, set())
+
+            session.parts.update(live="working", voices="working")
+            session.status(self.STATUS)
+            window.show_models()
+            self.assertEqual(window.flow.working, {"sound", "live", "voices", "translation", "subtitles"})
+            self.assertEqual(window.flow.waiting, {"second"})
+            session.status(self.STATUS | dict(correcting=True))
+            window.show_models()
+            self.assertIn("In use", text("second"))
+            session.status(self.STATUS | dict(correcting=True, given_up=["drafts", "voices"]))
+            window.show_models()
+            self.assertIn("less often", text("second"))
+            self.assertIn("too slow", text("voices"))
+            session.status(self.STATUS | dict(correcting=None, off="gone"))
+            self.assertEqual(session.parts["second"], "failed")
+
+            # Off at once, although the engine starts again a moment later.
+            session.parts["second"] = "working"
+            window.model_switches["second"].click()
+            self.assertEqual((changed, main.chosen("second"), text("second").count("In use")), (["engine"], False, 0))
+            self.assertNotIn("second", window.flow.working | window.flow.waiting)
+            del session.parts["second"]
+            window.model_switches["second"].click()
+            self.assertIn("Starting", text("second"))
+            self.assertIn("second", window.flow.waiting)
+            session.backend = "CPU"
+            window.show_models()
+            self.assertIn("Needs the graphics card", text("second"))
+            discard(window)
+
+    def test_the_meter_sees_this_process(self):
+        import os
+        from memory import Meter, memory
+        meter = Meter()
+        self.assertGreater(meter.read([os.getpid()])[os.getpid()][0], 1 << 20)
+        self.assertEqual(memory(0), 0)
+        meter.close()
+
+
+class ReplacedModelTests(unittest.TestCase):
+    def test_an_old_model_goes_only_when_the_new_one_is_here(self):
+        import store, tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            new, old = Path(tmp) / "new.gguf", Path(tmp) / "old.gguf"
+            old.write_bytes(b"old")
+            with patch.object(store, "REPLACED", {new: old.name}):
+                store.tidy()
+                self.assertTrue(old.exists())
+                new.write_bytes(b"new")
+                store.tidy()
+                self.assertFalse(old.exists())
+                store.tidy()
 
 
 class DownloadTests(unittest.TestCase):

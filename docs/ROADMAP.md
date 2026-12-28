@@ -10,7 +10,7 @@ What is still open, in working order. Measurements and rejected ideas are in [EX
 - [ ] Whispering right at the start, before any full sentence, can still appear in foreign letters
 - [ ] Fewer missing words in loud scenes (63 of 101 errors in the film scenes). Taking music and effects away first (MRX) made it worse
 - [ ] Option: show only corrected text. Later on screen, but calmer to read. Measure the delay first
-- [ ] Adapt to the load by itself: fewer drafts when the graphics card is busy, for example with a game
+- [x] Adapt to the load by itself: no drafts when the graphics card is slow or busy, then no voice colors, then no correction
 - [ ] Raise each sentence on its own before the second model, for whispers right after a loud scene
 - [ ] While someone speaks, write only the last 6 to 8 s again instead of the whole sentence: less work for weaker graphics cards
 - [ ] Short answers ("ja", "doch", 23 % wrong): write them again together with the sentence before, keep only the new words
@@ -35,8 +35,9 @@ What is still open, in working order. Measurements and rejected ideas are in [EX
 
 - [x] One folder with an `.exe`, Python included, no dependency on the old projects
 - [x] Download the models on the Models page, with size, state, progress, resume and hash check
-- [x] Installer for the current user, one `.msi` of 49 MB (`packaging/build.py`)
-- [ ] Try it on the laptop with the Radeon 780M, a graphics part inside the processor: speed of both models, first start
+- [x] Installer for the current user, one `.msi` of 40 MB (`packaging/build.py`)
+- [x] Try it on the laptop with the Radeon 780M, a graphics part inside the processor: 0.1.0 works, but falls behind after about 20 s
+- [ ] Try 0.1.1 there: it should keep up, read **In use now**
 - [ ] winget
 - [ ] Sign the installer, so that Windows does not warn. The free program for open source, [SignPath](https://signpath.org/terms), excludes projects that also sell a commercial license. Either drop that offer or pay for a certificate
 - [ ] Replace Python step by step

@@ -1,6 +1,7 @@
 """The Windows app: engine, captions, settings and tray together."""
 import logging
 import math
+import os
 import sys
 import time
 import wave
@@ -24,9 +25,11 @@ from volume import output_volume
 SAMPLE = Path(__file__).with_name("sample.wav")
 QUIET_VOLUME = 0.1  # of the Windows volume: below this the sample is hard to hear
 OPTIONS = QSettings(str(paths.CONFIG_DIR / "desktop.ini"), QSettings.IniFormat)
+DELAYS = 25  # the newest sound blocks, one second: the slowest of them is shown
 SIDE_MARGIN, BOTTOM_MARGIN = 0.03, 0.06  # of the screen
 # An engine that ran this long and then failed is started again. One that fails sooner gives way to the next.
 STEADY_S = 60
+OPTION_KEYS = dict(second="second", voices="speakers")
 # Shown on the models page.
 ENGINES = dict(Vulkan="The speech models run on the graphics card through Vulkan, a standard that AMD, NVIDIA and Intel cards support.",
                CPU="The graphics card could not run the main model, so it runs on the processor, without correction and voice colors.")
@@ -47,6 +50,11 @@ def selected_target():
     return target if target in targets() else ""
 
 
+def chosen(key):
+    """Whether a model that is not always needed is switched on, by its key in store.py."""
+    return OPTIONS.value(OPTION_KEYS[key], True, type=bool)
+
+
 def muted_too():
     return OPTIONS.value("muted", False, type=bool)
 
@@ -65,8 +73,8 @@ class Controller(app.LiveController):
         self.backend = self.backends.pop(0)
         gpu = self.backend == "Vulkan"
         self.muted = muted_too()
-        self.second = gpu and second_installed() and OPTIONS.value("second", True, type=bool)
-        self.speakers = gpu and DIAR.is_file() and OPTIONS.value("speakers", True, type=bool)
+        self.second = gpu and second_installed() and chosen("second")
+        self.speakers = gpu and DIAR.is_file() and chosen("voices")
         super().start()
 
     def _start(self, gen):
@@ -88,6 +96,16 @@ class Settings(SettingsView):
 
         box.toggled.connect(save)
         return box
+
+    def is_on(self, key):
+        return self.listen.isChecked() if key == "live" else chosen(key)
+
+    def turn(self, key, on):
+        if key == "live":
+            return self.listen_requested.emit()
+        OPTIONS.setValue(OPTION_KEYS[key], on)
+        self.rebuild("captions")  # it has the same switch
+        self.changed.emit("engine")
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -139,7 +157,7 @@ class Settings(SettingsView):
         page = Rows()
         page.card("Text")
         page.row("Correct each sentence", self._option("second", True, second_installed()),
-                 "Rewrites the words while people speak, with far fewer mistakes. Needs 2.3 GB of graphics memory."
+                 "Rewrites the words while people speak, with far fewer mistakes. Needs 1.4 GB of graphics memory."
                  if second_installed() else "Needs Cohere Transcribe 2.0, see Models.")
         page.row("A color for each voice", self._option("speakers", True, DIAR.is_file()),
                  "Shows who is speaking when several people talk." if DIAR.is_file() else "Needs Nemotron 3 diarization, see Models.")
@@ -213,18 +231,30 @@ class Desktop(app.App):
             self.settings_window.sample_requested.connect(self.toggle_sample)
             self.settings_window.listen_requested.connect(self.toggle_live)
             self.settings_window.place_requested.connect(self.place)
-            self.settings_window.working = self.working
+            self.settings_window.parts = self.parts
+            self.settings_window.usage = self.usage
             self.settings_window.set_state(self.state, self.detail)
 
-    def working(self):
-        """The models at work now, by their keys in store.py. A translator counts once it was needed."""
-        if self.state != "live":
-            return set()
+    def parts(self):
+        """What the models do now, by their keys in store.py. A translator counts once it was needed."""
         session = self.live.recognizer
-        parts = {"live"} | ({"second"} if getattr(session, "correcting", False) else set())
-        parts |= {"voices"} if getattr(session, "speakers", False) else set()
-        pairs = {pair for pair, loaded in self.translation.loaded.copy().items() if loaded} if self.translation else set()
-        return parts | pairs
+        if not session:
+            return {}
+        parts = session.parts.copy()
+        if session.backend == "CPU":
+            parts = dict(second="card", voices="card") | parts
+        pairs = [pair for pair, loaded in self.translation.loaded.copy().items() if loaded] if self.translation else []
+        return parts | dict.fromkeys(pairs, "working")
+
+    def usage(self):
+        """The processes behind the models, and how many seconds late the words are (None: nothing to tell)."""
+        session = self.live.recognizer
+        processes, late = {"This window": os.getpid()}, None
+        if session and session.proc:
+            words = "Words and voices" if session.parts.get("voices") in ("loading", "working") else "Words"
+            processes = {words: session.proc.pid} | ({"Correction": session.helper} if session.helper else {}) | processes
+            late = max((queue + total for queue, _, total in list(session.stats)[-DELAYS:]), default=0) / 1000
+        return processes, late
 
     def place(self, side):
         """Bottom of the screen at the left, center or right, with the text starting from that side."""

@@ -49,9 +49,12 @@ class Session(Thread):
         self.profile = dict(messages=0, bytes=0, decode_ms=0)
         self.capture_report = None
         self.speakers, self.second = controller.speakers, controller.second
+        # What each model does now, by its key in store.py. The names of the states: STATES in settings_view.py.
+        self.parts = dict.fromkeys(["live", *(["second"] if self.second else []), *(["voices"] if self.speakers else [])], "checking")
+        self.helper = None  # process id of the correction
+        self.voices_later = 0.  # on a slow graphics card the voices are told apart in longer steps
         self.device = EVERYTHING if controller.muted else controller.s.engine.device
         self.language = controller.s.engine.language
-        self.correcting = False
         self.proc = None
 
     def stop(self):
@@ -84,7 +87,9 @@ class Session(Thread):
         self.profile["verify_s"] = perf_counter() - begin
         if self.stopping.is_set():
             return
-        self.correcting = bool(second)
+        self.parts = dict.fromkeys(self.parts, "loading")
+        if self.second and not second:
+            self.parts["second"] = "failed"
         self.timeline = Timeline(asr_delay=WORD_DELAY_S) if self.speakers else PlainTimeline() if second else None
         paths.LOG_DIR.mkdir(parents=True, exist_ok=True)
         with open(paths.LOG_DIR / ENGINE_LOG, "wb") as log:  # the last run only, the process keeps its own handle
@@ -126,7 +131,11 @@ class Session(Thread):
                 continue
             if self.stopping.is_set() or self.owner._gen != self.gen:
                 continue
+            if "status" in event:
+                self.status(event["status"])
+                continue
             if "ready" in event:
+                self.parts.update({key: "working" for key in self.parts if key != "second"})
                 label = f"Nemotron 3.5 on {self.backend}"
                 self.owner.engine_label = label
                 self.owner.state.emit("live", f"Listening to {event['ready']} · {label}")
@@ -134,9 +143,20 @@ class Session(Thread):
             if "queue_ms" in event:
                 self.stats.append((event["queue_ms"], event.get("feed_ms", 0), event.get("total_ms", 0)))
             if event.get("segments") is not None:
-                self.timeline.ingest(event["samples"] / SAMPLE_RATE, *event["segments"])
+                self.timeline.ingest(event["samples"] / SAMPLE_RATE - self.voices_later, *event["segments"])
             for update in event["updates"]:
                 self.display(update, event["samples"] / SAMPLE_RATE)
+
+    def status(self, status):
+        """The engine gives parts up when the graphics card cannot keep up, see crates/live/src/load.rs."""
+        given_up, correcting = status["given_up"], status["correcting"]
+        self.helper, self.voices_later = status["pid"], status["voices_later_s"]
+        if self.parts.get("second", "failed") != "failed":
+            self.parts["second"] = ("failed" if correcting is None else "slow" if "correction" in given_up
+                                    else "loading" if not correcting else "light" if "drafts" in given_up else "working")
+        if "voices" in given_up:
+            self.parts["voices"] = "slow"
+        logging.info("Engine %s", status)
 
     def display(self, update, now):
         def timed(items):

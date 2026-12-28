@@ -22,7 +22,7 @@ from .overlay import CaptionOverlay
 from .paths import LOG_DIR, ensure_dirs
 from .renderer import text_width_fn
 from .speaker_captions import SpeakerCaptionBuilder
-from .tray import Tray
+from .tray import Tray, make_icon
 
 logger = logging.getLogger(__name__)
 INSTANCE_KEY = f"{APP_NAME}-{os.environ.get('USERNAME', 'user')}"
@@ -294,6 +294,7 @@ def main(app_class, open_settings: bool = False) -> int:
     qapp = QApplication(sys.argv)
     qapp.setApplicationName(APP_NAME)
     qapp.setApplicationDisplayName(DISPLAY_NAME)
+    qapp.setWindowIcon(make_icon("live"))
     qapp.setQuitOnLastWindowClosed(False)
 
     # Single instance: a second launch just opens the first one's settings. A named mutex decides

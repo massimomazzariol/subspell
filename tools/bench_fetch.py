@@ -43,7 +43,7 @@ BOOK_CLIPS, BOOK_PAGE = {"german": 100, "italian": 50, "french": 50}, 5  # clips
 MODELS = (
     "nemotron-3.5-asr-streaming-0.6b-Q8_0", "nemotron-labs-unified-asr-0.6b-Q8_0", "cohere-transcribe-2.0-nano-Q8_0",
     "gigaam-multilingual-v2-e2e-rnnt-Q8_0", "parakeet-ultra-Q8_0", "parakeet-tdt-0.6b-v3-Q8_0", "parakeet-primeline-Q8_0",
-    "cohere-transcribe-2.0-Q8_0", "Voxtral-Mini-4B-Realtime-2602-Q4_K_M", "canary-1b-v2-Q8_0", "Qwen3-ASR-1.7B-Q8_0",
+    "cohere-transcribe-2.0-Q8_0", "cohere-transcribe-2.0-Q4_K_M", "Voxtral-Mini-4B-Realtime-2602-Q4_K_M", "canary-1b-v2-Q8_0", "Qwen3-ASR-1.7B-Q8_0",
     "Qwen3-ASR-0.6B-Q8_0", "whisper-large-v3-turbo-Q8_0", "whisper-large-v3-Q8_0", "Voxtral-Mini-4B-Realtime-2602-Q8_0",
     "silero-vad-v6.2-F32",  # finds the pauses for the split mode
 )

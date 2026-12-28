@@ -8,7 +8,7 @@
 ## First start
 
 1. Start the app. The settings open at **Models**, and an icon appears next to the clock.
-2. Press **Download all**. You need 4 GB once. You can stop and go on later, also after a restart. The first model alone is enough to start.
+2. Press **Download all**. You need 2.5 GB once. You can stop and go on later, also after a restart. The first model alone is enough to start.
 3. Turn on the switch at the top right of **Listening**, then press **Play a sample**. You hear four sentences and read them on the screen.
 4. Drag the captions where you want them.
 
@@ -33,7 +33,7 @@ Closing the settings does not end the app. Right-click the icon next to the cloc
 
 | Setting | What it does |
 |---|---|
-| Correct each sentence | A second model rewrites the words with far fewer mistakes. Turn it off to free 2.3 GB of graphics memory |
+| Correct each sentence | A second model rewrites the words with far fewer mistakes. Turn it off to free 1.4 GB of graphics memory |
 | A color for each voice | Shows who is speaking |
 
 ### Appearance
@@ -48,7 +48,22 @@ Click a shortcut and press the new keys. They work in every program. If another 
 
 ### Models and About
 
-**Models** shows each model with its size and whether it is missing, installed or in use, and downloads it. **Folder** opens the place where they are, to delete one or to copy them to another computer. **About** has the version, the log folder and all licenses.
+![Models](images/dark-models.png)
+
+**Models** downloads each model and switches it on or off. The first switch is the one of **Listening**, the other two are those of **Captions**. Beside the switch you read what the model does now:
+
+| It says | It means |
+|---|---|
+| Ready | On, and starts when you turn on listening |
+| Checking the file, Loading into memory | Takes a few seconds, the first time longer |
+| In use | At work |
+| In use, less often | The graphics card is slow or busy: the text is corrected at each pause, not while someone speaks |
+| Paused, the graphics card is too slow | Given up so that the words stay in time. The correction comes back by itself when there is room, the voice colors when you turn listening off and on |
+| Stopped | The model could not go on. The log says why |
+
+**In use now** shows, once a second, how much memory, graphics memory and graphics power this app takes, and how late the words are. A graphics card inside the processor has no memory of its own: there, graphics memory is part of the normal memory.
+
+**Folder** opens the place where they are, to delete one or to copy them to another computer. **About** has the version, the log folder and all licenses.
 
 ## Something is wrong
 
@@ -66,12 +81,12 @@ Set the game to a borderless window. In exclusive full screen, Windows may not d
 ### Many mistakes
 
 1. Open **Models**. The part for correction must say **In use**.
-2. If it does not, look at **Captions**, **Correct each sentence**. The graphics card needs 2.3 GB of free memory for it.
+2. If it does not, look at **Captions**, **Correct each sentence**. The graphics card needs 1.4 GB of free memory for it.
 3. Loud music, whispering and very short answers stay hard. See [How good is it](../README.md#how-good-is-it).
 
 ### The app is slow, or the computer is
 
-Games and other programs share the graphics card. Turn off **Correct each sentence** first, then **A color for each voice**.
+Open **Models** and look at **In use now**. If the words come late, the app does less by itself after about a second. Games and other programs share the graphics card. If it is still slow, turn off **Correct each sentence** first, then **A color for each voice**.
 
 ### Report it
 
@@ -79,7 +94,7 @@ Games and other programs share the graphics card. Turn off **Correct each senten
 
 ### Remove the app
 
-Uninstall **Subspell** in the Windows settings. The models (up to 4 GB), settings and logs stay. To delete them, too, remove the folders `Subspell` in `%LOCALAPPDATA%` and `%APPDATA%`.
+Uninstall **Subspell** in the Windows settings. The models (2.5 GB), settings and logs stay. To delete them, too, remove the folders `Subspell` in `%LOCALAPPDATA%` and `%APPDATA%`.
 
 ## Privacy
 

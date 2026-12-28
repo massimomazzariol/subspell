@@ -25,7 +25,7 @@ pub struct Diarizer {
 impl Diarizer {
     /// # Safety
     /// Requires the trusted, pinned ABI 11 DLL and diarization weights.
-    pub unsafe fn open(dll: &Path, path: &Path) -> Result<Self> {
+    pub unsafe fn open(dll: &Path, path: &Path, latency: i32) -> Result<Self> {
         let model = unsafe { Model::load(dll, path)? };
         let lib = &model.api._library;
         // Resolve all functions before creating a stream so lookup failures cannot leak it.
@@ -40,7 +40,7 @@ impl Diarizer {
             let active = *lib.get(b"parakeet_capi_diarize_stream_active\0")?;
             let release = *lib.get(b"parakeet_capi_free_diar_segments\0")?;
             let close = *lib.get(b"parakeet_capi_diarize_stream_free\0")?;
-            let stream = begin(model.ctx.as_ptr(), 3);
+            let stream = begin(model.ctx.as_ptr(), latency);
             if stream.is_null() {
                 return Err(model.error().into());
             }
@@ -53,8 +53,8 @@ impl Diarizer {
                 close,
             };
             // Compile the first 320 ms Vulkan dispatch before WASAPI starts.
-            diar.feed(&[0.; 5120])?;
-            let fresh = begin(diar.model.ctx.as_ptr(), 3);
+            diar.feed(&[0.; 16640])?;
+            let fresh = begin(diar.model.ctx.as_ptr(), latency);
             if fresh.is_null() {
                 return Err(diar.model.error().into());
             }

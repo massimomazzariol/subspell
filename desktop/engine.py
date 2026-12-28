@@ -16,16 +16,16 @@ DLL = RUNTIME / "parakeet.dll"
 # The second pass: Cohere Transcribe 2.0 on transcribe.cpp 0.6.0.
 SECOND = RUNTIME / "second"
 VOICE = SECOND / "silero-vad-v6.2-F32.gguf"
-ASR = MODELS_DIR / "nemotron-3.5-asr-streaming-0.6b-f16.gguf"
-DIAR = MODELS_DIR / "nemotron-3-diarization-f16.gguf"  # the engine looks for it beside ASR
-COHERE = MODELS_DIR / "cohere-transcribe-2.0-Q8_0.gguf"
+ASR = MODELS_DIR / "nemotron-3.5-asr-streaming-0.6b-q8_0.gguf"
+DIAR = MODELS_DIR / "nemotron-3-diarization-q8_0.gguf"  # the engine looks for it beside ASR
+COHERE = MODELS_DIR / "cohere-transcribe-2.0-Q4_K_M.gguf"
 HASHES = {
     DLL: "52074a1df336b448ecbb400426eb6f4b7b907faf9c3a51a9e7467f8fe7317c27",
-    ASR: "b64413c3886edf2b45eb3e757f911f1bc8020b7cf157622cd0bd0452c6d84aac",
-    DIAR: "3dca41a92162af6edf96276c4d2c397b034b55abf9eb2662a58cc7bc8c872683",
+    ASR: "ba2f13eccd4a5245be728f77e6149bd6a4fdcdd133ff2e08ac6005bcef7a99f1",
+    DIAR: "76c5bb1fb20d82706142ad32769b7ab496d2458489473a000fd7074c52ceec22",
 }
 SECOND_HASHES = {
-    COHERE: "5541edf296d1c2eac72aa299d653ad750dc1161c8986e1a3df560c3f1507d9ca",
+    COHERE: "27ce7f9d9a69bf00353e8d69a17a4a79f070fad993a3e836ab76514589da8890",
     VOICE: "0d871a800c420fdd5d1b17a3aea4296d1c39608f0ff4a9295eb76457eb1c88e6",
     **{SECOND / name: sha for name, sha in {
         "ggml-base.dll": "1b654f23ed4e0a931966564eae842cbc592baa99ff186abf3c1f79faa472ba9c",
