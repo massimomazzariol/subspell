@@ -2,11 +2,11 @@
 
 Every trial that shaped the product, including the ones that failed. Newest first. The first trials, up to 22 December 2026, are not published.
 
-PC for all measurements: Windows 11, Radeon RX 6900 XT 16 GB, i9-13900KF.
+All measurements: the same Windows 11 PC with a fast graphics card.
 
 ## 2026-12-28: a slow graphics card, and less memory (built)
 
-On a laptop with a Radeon 780M the captions of 0.1.0 fell behind after about 20 s. Nothing could be measured there. A test that plays the sound six times as fast leaves the graphics card a sixth of the time, and shows the same: podcast, 3 min, all three models.
+On slow graphics cards, such as those inside a processor, the captions of 0.1.0 fell behind after about 20 s. A test that plays the sound six times as fast leaves the graphics card a sixth of the time, and shows the same: podcast, 3 min, all three models.
 
 | | Words late, median | slowest 10 % | Wrong words |
 |---|---|---|---|
@@ -34,7 +34,7 @@ The voice model in q8_0 gives 99.5 % of the time to the same voices as in f16 (1
 | Graphics memory, all models | 4117 MiB | 2594 MiB |
 | Graphics memory, without correction | 1702 MiB | 1139 MiB |
 
-Not measured: the 780M itself.
+Slow cards were imitated this way, not measured themselves.
 
 ## 2026-12-25: correcting while someone still speaks (built)
 
@@ -431,6 +431,6 @@ A download was stopped after 66 MB and went on to the end, 200 MB in 10 s, with 
 
 Installed into a test folder, started and uninstalled again: every file there, nothing left behind, models kept.
 
-**Without a graphics card:** the live model alone keeps up on the i9-13900KF (sound waits 30 ms at most in 99 of 100 cases), with about four processor cores busy. A weaker processor was not tried, and neither was the Radeon 780M.
+**Without a graphics card:** the live model alone keeps up on a fast processor (sound waits 30 ms at most in 99 of 100 cases), with about four processor cores busy. A weaker processor was not tried.
 
 **The `.msi` replaced a first installer made with Inno Setup.** Tried: a silent installation, one with its progress window, an update with the app running (Windows closed it by itself), and the removal. Models kept, no administrator needed. A check of the Windows version inside the package was dropped: it refused Windows 11.

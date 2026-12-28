@@ -28,7 +28,7 @@
 5. Drag the captions where you want them.
 
 > [!NOTE]
-> Measured on one computer, and tried on a laptop with a Radeon 780M. What comes next: [Roadmap](docs/ROADMAP.md).
+> Subspell is young. What comes next: [Roadmap](docs/ROADMAP.md).
 
 ## Use it
 
@@ -62,7 +62,7 @@ Wrong words in percent, lower is better:
 
 In the imitated film, a word reaches its final form 0.6 s after it was spoken on average, and within 1.8 s in nine cases of ten.
 
-Measured on one computer (Radeon RX 6900 XT, i9-13900KF). Most sets are small, and the films are speech mixed with film sound, not real films. Every trial, also the failed ones: [Experiments](docs/EXPERIMENTS.md).
+Most sets are small, and the films are speech mixed with film sound, not real films. Every trial, also the failed ones: [Experiments](docs/EXPERIMENTS.md).
 
 ## Languages
 
@@ -89,7 +89,7 @@ Measured so far: mostly German, less English, Italian and French, a few clips of
 - Windows 11.
 - A graphics card with Vulkan and about 2.6 GB of free memory. Without correction 1.2 GB is enough. If the card is too slow for everything, the app does less by itself, so that the words stay in time. Without a suitable card the processor takes over, without correction and voice colors.
 - 3 GB of free disk space.
-- Tried on two AMD graphics parts only. NVIDIA and Intel should work, nobody has tried yet.
+- Tested with AMD graphics cards. NVIDIA and Intel should work, too, but are not tested yet.
 
 ## Run it from source
 

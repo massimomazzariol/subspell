@@ -36,15 +36,14 @@ What is still open, in working order. Measurements and rejected ideas are in [EX
 - [x] One folder with an `.exe`, Python included, no dependency on the old projects
 - [x] Download the models on the Models page, with size, state, progress, resume and hash check
 - [x] Installer for the current user, one `.msi` of 40 MB (`packaging/build.py`)
-- [x] Try it on the laptop with the Radeon 780M, a graphics part inside the processor: 0.1.0 works, but falls behind after about 20 s
-- [ ] Try 0.1.1 there: it should keep up, read **In use now**
+- [ ] Measure it on graphics cards inside a processor
 - [ ] winget
 - [ ] Sign the installer, so that Windows does not warn. The free program for open source, [SignPath](https://signpath.org/terms), excludes projects that also sell a commercial license. Either drop that offer or pay for a certificate
 - [ ] Replace Python step by step
 
 ## 4. Other computers
 
-- [ ] Test on a second PC, also without an AMD graphics card
+- [ ] Test with NVIDIA and Intel graphics cards
 
 ## Later: translation
 

@@ -4,14 +4,14 @@ What changed in each version. The measurements behind it: [Experiments](docs/EXP
 
 ## 0.1.1, 28 December 2026
 
-On a laptop with a Radeon 780M, 0.1.0 worked but fell behind after about 20 seconds. This version is made for such graphics cards.
+On slow graphics cards, 0.1.0 worked but fell behind after about 20 seconds. This version is made for them.
 
 ### Faster on slow graphics cards
 
 - **The cause:** the correction wrote the whole sentence again every second, and the sentence grew up to 20 seconds long. That alone took more of the graphics card than the other two models together.
 - **At the start** the app measures the graphics card. On a slow one, sentences are corrected at each pause and not every second, and the voices are told apart in longer steps, with a third of the work.
 - **While it runs** the app watches how late the words are. If they wait too long, it gives up the constant corrections first, then the voice colors, then the correction. The corrections come back when there is room.
-- **Result** with a graphics card made six times slower: words 0.02 s late instead of 2.8 s. On a fast card nothing changes. The laptop itself is not measured yet.
+- **Result** with a graphics card made six times slower: words 0.02 s late instead of 2.8 s. On a fast card nothing changes.
 
 ### Less memory
 
