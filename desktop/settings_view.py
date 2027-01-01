@@ -53,6 +53,7 @@ LICENSES = (
     ("Live Subtitles by Nymbo", "The app this one grew from.", "MIT", "https://github.com/Nymbo/Live-Subtitles"),
     ("Nemotron 3.5 and Nemotron 3 diarization", "Speech models by NVIDIA.", "OpenMDW 1.1", "https://openmdw.ai/license/1-1/"),
     ("Cohere Transcribe 2.0", "Speech model by Cohere.", "Apache 2.0", "https://huggingface.co/CohereLabs/cohere-transcribe-2.0"),
+    ("TinyASR", "Writes some languages at once. By Telegram.", "Apache 2.0", "https://github.com/dkaraush/tinyasr"),
     ("Silero VAD", "Finds where someone speaks.", "MIT", "https://github.com/snakers4/silero-vad"),
     ("parakeet.cpp", "Runs the NVIDIA models.", "MIT", "https://github.com/mudler/parakeet.cpp"),
     ("transcribe.cpp", "Runs the Cohere model.", "MIT", "https://github.com/handy-computer/transcribe.cpp"),
@@ -67,24 +68,33 @@ if PAIRS:  # translation is unfinished, and the packaged app has none
         ("CTranslate2 and SentencePiece", "Run the translations.", "MIT, Apache 2.0", "https://github.com/OpenNMT/CTranslate2"),
     )
 # Where the sound goes: part, title, column and row of its box. The arrows name the parts they join.
-FLOW = (("sound", "Sound of this PC", 0, 1), ("live", "Words at once", 1, 0), ("second", "Correction", 1, 1),
-        ("voices", "Voice colors", 1, 2), ("subtitles", "Subtitles", 2, 1), ("translation", "Translation", 2, 2))
-ARROWS = (("sound", "live"), ("sound", "second"), ("sound", "voices"), ("live", "subtitles"), ("second", "subtitles"),
+FLOW = (("sound", "Sound of this PC", 0, 1.5), ("live", "Words at once", 1, 0), ("tiny", "Some languages at once", 1, 1),
+        ("second", "Correction", 1, 2), ("voices", "Voice colors", 1, 3), ("subtitles", "Subtitles", 2, 1.5), ("translation", "Translation", 2, 2.5))
+ARROWS = (("sound", "live"), ("sound", "tiny"), ("tiny", "subtitles"), ("sound", "second"),
+          ("sound", "voices"), ("live", "subtitles"), ("second", "subtitles"),
           ("voices", "subtitles"), ("subtitles", "translation"))
 if not PAIRS:
     FLOW, ARROWS = FLOW[:-1], ARROWS[:-1]
-FLOW_COLUMNS, FLOW_ROWS, FLOW_BOX_H, FLOW_ROW_GAP, FLOW_COLUMN_GAP, ARROW = 3, 3, 52, 14, 56, 5
+FLOW_ROWS, FLOW_BOX_H, FLOW_ROW_GAP, FLOW_COLUMN_GAP, FLOW_PAD, ARROW = 4, 52, 14, 40, 4, 5
+FLOW_WIDTHS = (0.28, 0.44, 0.28)  # the longest names are in the middle
 FAINT = 0.5
 MODELS_REFRESH_MS = 1000
 # What a model does now. Lit ones work, waiting ones will soon.
 STATES = dict(checking="Checking the file…", loading="Loading into memory…", working="● In use", light="● In use, less often",
-              slow="Paused, the graphics card is too slow", failed="Stopped", card="Needs the graphics card")
+              slow="Paused, the graphics card is too slow", failed="Stopped", card="Needs the graphics card",
+              busy="Paused, the processor is too slow", unneeded="Not needed for this language",
+              rests="Resting while the correction works")
 LIT, WAITING = ("working", "light"), ("checking", "loading")
 READY, STARTING = "Ready", "Starting…"
-USAGE = ("Memory", "Graphics memory", "Graphics card")
-TOGETHER, NOTHING = "Together", "0 MB"
-USAGE_W, USAGE_GAP = 120, 10
+# Where the parts run. The words move to the processor without a suitable graphics card.
+PLACES = (("card", "Graphics card", ("live", "second", "voices")), ("processor", "Processor", ("live", "tiny", "window")))
+WINDOW_PART = "Window and subtitles"
+# The states above in one word.
+SHORT = dict(checking="Loading", loading="Loading", working="Working", light="Working", slow="Paused", busy="Paused", failed="Stopped",
+             card="Not used", unneeded="Not used", rests="Resting")
+PLACE_GAP, METER_GAP, BAR_H, BAR_LEAST = 36, 6, 8, 3
 GB, MB = 1e9, 1e6
+GIB = 1 << 30  # Windows calls this a GB of memory
 ICON_FONTS = ["Segoe Fluent Icons", "Segoe MDL2 Assets"]  # Windows 11, Windows 10
 TITLE_FONTS = "'Segoe UI Variable Display', 'Segoe UI'"
 SIDES = (("left", "Left"), ("center", "Center"), ("right", "Right"))
@@ -275,15 +285,16 @@ class Flow(QWidget):
         self.names, self.working, self.waiting = names, set(), set()
         self.setFixedHeight(FLOW_ROWS * FLOW_BOX_H + (FLOW_ROWS - 1) * FLOW_ROW_GAP + 2 * ROW_PAD)
         self.setAccessibleName("How it works")
-        self.setAccessibleDescription("The sound goes to three models at once: one writes the words, one corrects them, "
+        self.setAccessibleDescription("The sound goes to the models at once: one writes the words, one writes them in some languages, one corrects them, "
                                       "one tells the voices apart. Together they make the subtitles.")
 
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         c, accent = colors(), self.palette().accent().color()
-        width = (self.width() - 2 - (FLOW_COLUMNS - 1) * FLOW_COLUMN_GAP) / FLOW_COLUMNS
-        boxes = {key: QRectF(1 + col * (width + FLOW_COLUMN_GAP), ROW_PAD + row * (FLOW_BOX_H + FLOW_ROW_GAP), width, FLOW_BOX_H)
+        room = self.width() - 2 - (len(FLOW_WIDTHS) - 1) * FLOW_COLUMN_GAP
+        boxes = {key: QRectF(1 + col * FLOW_COLUMN_GAP + sum(FLOW_WIDTHS[:col]) * room, ROW_PAD + row * (FLOW_BOX_H + FLOW_ROW_GAP),
+                             FLOW_WIDTHS[col] * room, FLOW_BOX_H)
                  for key, _, col, row in FLOW}
         for a, b in ARROWS:
             lit = {a, b} <= self.working
@@ -312,13 +323,39 @@ class Flow(QWidget):
             font.setPixelSize(14)
             p.setFont(font)
             p.setPen(QColor(c["text"]))
-            line = box.adjusted(10, 7 if name else 0, -10, 0 if not name else -box.height() / 2 + 4)
+            line = box.adjusted(FLOW_PAD, 7 if name else 0, -FLOW_PAD, 0 if not name else -box.height() / 2 + 4)
             p.drawText(line, Qt.AlignmentFlag.AlignCenter, title)
             if name:
                 font.setPixelSize(12)
                 p.setFont(font)
                 p.setPen(QColor(c["hint"]))
-                p.drawText(box.adjusted(10, box.height() / 2 - 2, -10, -5), Qt.AlignmentFlag.AlignCenter, name)
+                p.drawText(box.adjusted(FLOW_PAD, box.height() / 2 - 2, -FLOW_PAD, -5), Qt.AlignmentFlag.AlignCenter, name)
+
+
+class Bar(QWidget):
+    """How full something is. Colored: this app. Gray: other programs."""
+
+    def __init__(self):
+        super().__init__()
+        self.own = self.all = 0.
+        self.setFixedHeight(BAR_H)
+
+    def show_share(self, share):
+        total = share.total or 1
+        self.own = min(1., share.own / total)
+        self.all = min(1., max(self.own, share.all / total))
+        self.setAccessibleDescription(f"This app {self.own:.0%}, all programs {self.all:.0%}")
+        self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        c = colors()
+        for part, color in ((1., c["line"]), (self.all, c["off"]), (self.own, self.palette().accent().color())):
+            if part:
+                p.setBrush(QColor(color))
+                p.drawRoundedRect(QRectF(0, 0, max(BAR_LEAST, part * self.width()), BAR_H), BAR_H / 2, BAR_H / 2)
 
 
 def size_text(size):
@@ -421,7 +458,7 @@ class SettingsView(SettingsWindow):
         self.model_status = hint("")
         # Who owns the engine replaces these: what the models do now, and the processes behind them with the delay.
         self.parts = dict
-        self.usage = lambda: ({}, None)
+        self.usage = lambda: ([], None, "card")
         self.meter = None
         self.models_timer = QTimer(self, interval=MODELS_REFRESH_MS, timeout=self.show_now)
 
@@ -670,15 +707,34 @@ class SettingsView(SettingsWindow):
         page.col.addWidget(self.model_status)
         self.model_status.setContentsMargins(0, 0, 0, ROW_PAD)
         self.model_status.hide()
-        page.card("In use now", "What this app takes from the PC, once a second.")
-        self.usage_grid = QGridLayout(horizontalSpacing=TEXT_GAP, verticalSpacing=USAGE_GAP)
-        self.usage_grid.setContentsMargins(0, ROW_PAD, 0, ROW_PAD)
-        self.usage_grid.setColumnStretch(0, 1)
-        page.col.addLayout(self.usage_grid)
-        for column, title in enumerate(USAGE, 1):
-            self.usage_grid.setColumnMinimumWidth(column, USAGE_W)
-            self.usage_grid.addWidget(hint(title), 0, column)
-        self.usage_rows = []
+        page.card("In use now", "Where each part runs, and how busy the PC is. Colored: this app. Gray: other programs.")
+        places = QHBoxLayout(spacing=PLACE_GAP)
+        places.setContentsMargins(0, ROW_PAD, 0, ROW_PAD)
+        page.col.addLayout(places)
+        self.meters, self.part_rows = {}, {}
+        titles = {key: title for key, title, *_ in FLOW} | dict(window=WINDOW_PART)
+        for place, title, parts in PLACES:
+            column = QVBoxLayout(spacing=METER_GAP)
+            places.addLayout(column, 1)
+            column.addWidget(QLabel(title, objectName="heading"))
+            for what in ("Work", "Memory"):
+                line, number, bar = QHBoxLayout(), QLabel(), Bar()
+                line.addWidget(hint(what))
+                line.addWidget(number, 0, Qt.AlignmentFlag.AlignRight)
+                bar.setAccessibleName(f"{title}, {what}")
+                column.addLayout(line)
+                column.addWidget(bar)
+                self.meters[place, what] = number, bar
+            column.addSpacing(METER_GAP)
+            for part in parts:
+                whole = QWidget()
+                line, state = QHBoxLayout(whole), QLabel()
+                line.setContentsMargins(0, 0, 0, 0)
+                line.addWidget(QLabel(titles[part]), 1)
+                line.addWidget(state)
+                column.addWidget(whole)
+                self.part_rows[place, part] = whole, state
+            column.addStretch()
         self.late = QLabel()
         page.row("Delay of the words", self.late, "How long the newest sound waited for its words.")
         return page
@@ -706,25 +762,17 @@ class SettingsView(SettingsWindow):
         self.show_usage()
 
     def show_usage(self):
-        """The numbers of the Windows Task Manager, for the processes of this app only."""
         if not self.isVisible():
             return
         self.meter = self.meter or Meter()
-        processes, late = self.usage()
-        found = self.meter.read(processes.values())
-        rows = [(name, found[pid]) for name, pid in processes.items()]
-        rows.append((TOGETHER, [sum(column) for column in zip(*found.values())] or [0] * len(USAGE)))
-        while len(self.usage_rows) < len(rows):
-            labels = [QLabel() for _ in range(1 + len(USAGE))]
-            for column, label in enumerate(labels):
-                self.usage_grid.addWidget(label, 1 + len(self.usage_rows), column)
-            self.usage_rows.append(labels)
-        for i, labels in enumerate(self.usage_rows):
-            name, (memory, graphics, load) = rows[i] if i < len(rows) else ("", (0, 0, 0))
-            texts = (name, *(size_text(size) if size else NOTHING for size in (memory, graphics)), f"{min(100, load):.0f} %") if name else [""] * len(labels)
-            for label, text in zip(labels, texts):
-                label.setText(f"<b>{text}</b>" if name == TOGETHER else text)
-                label.setVisible(bool(name))
+        processes, late, words_at = self.usage()
+        for place, (work, memory) in self.meter.read(processes).items():
+            texts = "under 1 %" if 0 < work.own < 1 else f"{min(work.own, work.total):.0f} %", f"{memory.own / GIB:.1f} of {memory.total / GIB:.0f} GB"
+            for what, share, text in zip(("Work", "Memory"), (work, memory), texts):
+                number, bar = self.meters[place, what]
+                number.setText(text)
+                bar.show_share(share)
+            self.part_rows[place, "live"][0].setVisible(place == words_at)
         self.late.setText("Off" if late is None else f"{late:.1f} s")
 
     def show_models(self):
@@ -752,11 +800,15 @@ class SettingsView(SettingsWindow):
             else:
                 text, color = "Waiting" if queued else (d.errors.get(model.key, "") if d else ""), colors()["hint"]
             self.model_labels[model.key].setText(f'<span style="color:{color}">{text}</span>')
-            button.setText("Stop" if loading or queued else "Go on" if model.part.exists() else "Download")
+            button.setText("Stop" if loading or queued else "Go on" if model.begun else "Download")
             button.setAccessibleName(f"{button.text()} {model.name}")
             button.setVisible(not model.installed)
             switch.setVisible(model.installed)
             switch.setChecked(model.key in on)
+        for (_, part), (_, label) in self.part_rows.items():
+            state = "working" if part == "window" else parts.get(part)
+            text = SHORT[state] if state else READY if part in on else "Off"
+            label.setText(f'<span style="color:{accent if state in LIT + WAITING else colors()["hint"]}">{"● " if state in LIT else ""}{text}</span>')
         left = [m for m in MODELS if not m.installed]
         self.missing.setVisible(len(left) > 1 and not (d and d.current))
         self.get_all.setText(f"Download all, {size_text(sum(m.size for m in left))}")

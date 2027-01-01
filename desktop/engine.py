@@ -19,6 +19,14 @@ VOICE = SECOND / "silero-vad-v6.2-F32.gguf"
 ASR = MODELS_DIR / "nemotron-3.5-asr-streaming-0.6b-q8_0.gguf"
 DIAR = MODELS_DIR / "nemotron-3-diarization-q8_0.gguf"  # the engine looks for it beside ASR
 COHERE = MODELS_DIR / "cohere-transcribe-2.0-Q4_K_M.gguf"
+TINY = MODELS_DIR / "tinyasr"
+# Each file knows several languages. Which of them are used: LANGUAGES in crates/live/src/tiny.rs.
+TINY_HASHES = {TINY / f"{name}.tzf": sha for name, sha in {
+    "fr-de": "18d414e8063fc51930fde88790432d1072043f8a23962c494371471d3cdbb4dc",
+    "pl-cs-sk": "85fe86f3c4dd21c290d8e564def1b3c0b45c92590a39f17baf3205d16189ca84",
+    "en-ru-uk": "78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69",
+    "tr-az": "7026d94521e77c9a85daa14a24a5b255cb27fce9455de2bb4d1c92a3ff2cd3e6",
+}.items()}
 HASHES = {
     DLL: "52074a1df336b448ecbb400426eb6f4b7b907faf9c3a51a9e7467f8fe7317c27",
     ASR: "ba2f13eccd4a5245be728f77e6149bd6a4fdcdd133ff2e08ac6005bcef7a99f1",
@@ -46,6 +54,7 @@ SECOND_HASHES = {
 SECOND_ENV = dict(LS_SECOND_DLL=SECOND / "transcribe.dll", LS_SECOND_MODEL=COHERE, LS_SECOND_VOICE=VOICE)
 CHECKED = DATA_DIR / "checked-models.json"
 _VERIFIED = set()
+MODEL_FILES = (".gguf", ".tzf")
 
 
 def reason(exc):
@@ -82,7 +91,7 @@ def verify(path, expected):
     # Libraries are code: they are hashed once in every run.
     name, state = str(path.resolve()), file_state(path, expected)
     key = (name, *state)
-    model = path.suffix == ".gguf"
+    model = path.suffix in MODEL_FILES
     if key in _VERIFIED or model and checked().get(name) == state:
         return
     with path.open("rb") as f:
@@ -91,6 +100,21 @@ def verify(path, expected):
     _VERIFIED.add(key)
     if model:
         remember(path, expected)
+
+
+def tiny_installed():
+    return all(path.is_file() for path in TINY_HASHES)
+
+
+def tiny_env():
+    """Environment that switches TinyASR on, or nothing if a file is missing or damaged."""
+    try:
+        for path, expected in TINY_HASHES.items():
+            verify(path, expected)
+    except (OSError, ValueError) as exc:
+        logging.warning("TinyASR off: %s", exc)
+        return {}
+    return dict(LS_TINY_MODELS=str(TINY))
 
 
 def second_installed():

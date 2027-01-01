@@ -8,7 +8,7 @@ from collections import deque
 from threading import Event, Thread
 from time import perf_counter
 
-from engine import ASR, DIAR, DLL, HASHES, LIVE, reason, second_env, verify
+from engine import ASR, DIAR, DLL, HASHES, LIVE, reason, second_env, tiny_env, verify
 from live_subtitles import paths
 from live_subtitles.diarization_live import TimedWord, Timeline
 from revision import PlainTimeline
@@ -37,6 +37,10 @@ def outputs():
     return ask("--outputs")
 
 
+# What the engine tells of TinyASR: at work, given up, not used for the chosen language.
+TINY_STATES = {True: "working", False: "busy", None: "unneeded"}
+
+
 class Session(Thread):
     def __init__(self, controller, gen):
         super().__init__(name="native-events", daemon=True)
@@ -48,9 +52,10 @@ class Session(Thread):
         self.stats = deque(maxlen=TIMINGS_KEPT)
         self.profile = dict(messages=0, bytes=0, decode_ms=0)
         self.capture_report = None
-        self.speakers, self.second = controller.speakers, controller.second
+        self.speakers, self.second, self.tiny = controller.speakers, controller.second, controller.tiny
         # What each model does now, by its key in store.py. The names of the states: STATES in settings_view.py.
-        self.parts = dict.fromkeys(["live", *(["second"] if self.second else []), *(["voices"] if self.speakers else [])], "checking")
+        self.parts = dict.fromkeys(["live", *(["second"] if self.second else []), *(["voices"] if self.speakers else []),
+                                    *(["tiny"] if self.tiny else [])], "checking")
         self.helper = None  # process id of the correction
         self.voices_later = 0.  # on a slow graphics card the voices are told apart in longer steps
         self.device = EVERYTHING if controller.muted else controller.s.engine.device
@@ -84,18 +89,19 @@ class Session(Thread):
         for path in (DLL, ASR, *([DIAR] if self.speakers else [])):
             verify(path, HASHES[path])
         second = second_env() if self.second else {}
+        tiny = tiny_env() if self.tiny else {}
         self.profile["verify_s"] = perf_counter() - begin
         if self.stopping.is_set():
             return
         self.parts = dict.fromkeys(self.parts, "loading")
         if self.second and not second:
             self.parts["second"] = "failed"
-        self.timeline = Timeline(asr_delay=WORD_DELAY_S) if self.speakers else PlainTimeline() if second else None
+        self.timeline = Timeline(asr_delay=WORD_DELAY_S) if self.speakers else PlainTimeline() if second or tiny else None
         paths.LOG_DIR.mkdir(parents=True, exist_ok=True)
         with open(paths.LOG_DIR / ENGINE_LOG, "wb") as log:  # the last run only, the process keeps its own handle
             self.proc = subprocess.Popen(
                 [LIVE, "--desktop", "Vulkan", DLL, ASR, self.language, self.device, "native" if self.speakers else "0"],
-                env=dict(os.environ, PARAKEET_DEVICE=DEVICES[self.backend], **second), creationflags=subprocess.CREATE_NO_WINDOW,
+                env=dict(os.environ, PARAKEET_DEVICE=DEVICES[self.backend], **second, **tiny), creationflags=subprocess.CREATE_NO_WINDOW,
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log)
         if self.stopping.is_set():
             return
@@ -135,7 +141,7 @@ class Session(Thread):
                 self.status(event["status"])
                 continue
             if "ready" in event:
-                self.parts.update({key: "working" for key in self.parts if key != "second"})
+                self.parts.update({key: "working" for key in self.parts if key not in ("second", "tiny")})
                 label = f"Nemotron 3.5 on {self.backend}"
                 self.owner.engine_label = label
                 self.owner.state.emit("live", f"Listening to {event['ready']} · {label}")
@@ -154,6 +160,8 @@ class Session(Thread):
         if self.parts.get("second", "failed") != "failed":
             self.parts["second"] = ("failed" if correcting is None else "slow" if "correction" in given_up
                                     else "loading" if not correcting else "light" if "drafts" in given_up else "working")
+        if "tiny" in self.parts:
+            self.parts["tiny"] = "rests" if status["tiny"] and status["tiny_rests"] else TINY_STATES[status["tiny"]]
         if "voices" in given_up:
             self.parts["voices"] = "slow"
         logging.info("Engine %s", status)

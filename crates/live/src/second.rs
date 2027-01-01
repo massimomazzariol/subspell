@@ -366,6 +366,18 @@ impl Second {
         }
     }
 
+    /// The live words from here on were written by another live model. What is corrected already stays.
+    pub fn rewritten(&mut self, update: &mut Value) {
+        let Some(revision) = update.get_mut("revision") else { return };
+        let (Some(a), Some(b)) = (revision["span"][0].as_f64(), revision["span"][1].as_f64()) else { return };
+        let a = self.done.last().map_or(a, |d| a.max(d.1)).max(self.draft.as_ref().map_or(a, |d| d.until)).min(b);
+        let kept: Vec<Word> = words(&revision["words"]).into_iter().filter(|w| middle(w) >= a).collect();
+        *revision = json!({"span":[a, b],"words":kept});
+        self.recent.retain(|w| !(a..b).contains(&middle(w)));
+        let at = self.recent.iter().position(|w| middle(w) >= b).unwrap_or(self.recent.len());
+        self.recent.splice(at..at, kept);
+    }
+
     /// Caption updates for the utterances finished since the last call. `now` is the audio time in seconds.
     pub fn updates(&mut self, now: f64) -> Vec<Value> {
         let mut out = Vec::new();
@@ -613,6 +625,16 @@ mod tests {
         assert!(s.answer(&heard("zu spät", 7., 8.), 13.).is_none());
         assert!(s.answer(&heard("", 7., 8.), 8.5).is_none());
         assert_eq!((&s.report["applied"], &s.report["kept"], &s.report["late"]), (&json!(1), &json!(1), &json!(1)));
+    }
+
+    #[test]
+    fn another_live_model_leaves_corrected_words_alone() {
+        let mut s = second();
+        s.finish(0., 2.);
+        let mut u = json!({"revision":{"span":[1., 4.],"words":[["alt", 1., 1.4], ["neu", 2.5, 2.9]]},"committed":[],"pending":[]});
+        s.rewritten(&mut u);
+        assert_eq!(u["revision"], json!({"span":[2., 4.],"words":[["neu", 2.5, 2.9]]}));
+        assert_eq!(s.recent.len(), 1);
     }
 
     #[test]

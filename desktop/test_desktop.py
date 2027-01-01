@@ -1,3 +1,4 @@
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -244,7 +245,7 @@ class ListenToTests(unittest.TestCase):
 
 
 class ModelsPageTests(unittest.TestCase):
-    STATUS = dict(correcting=False, pid=7, given_up=[], off=None, voices_later_s=0.)
+    STATUS = dict(correcting=False, pid=7, given_up=[], off=None, voices_later_s=0., tiny=True, tiny_rests=False)
 
     def test_switches_states_and_usage(self):
         import store, tempfile
@@ -262,7 +263,7 @@ class ModelsPageTests(unittest.TestCase):
             changed, asked = [], []
             window.changed.connect(changed.append)
             window.listen_requested.connect(lambda: asked.append(True))
-            controller = SimpleNamespace(backend="Vulkan", speakers=True, second=True, muted=False, _gen=1,
+            controller = SimpleNamespace(backend="Vulkan", speakers=True, second=True, tiny=True, muted=False, _gen=1,
                                          s=main.app.settings_mod.Settings(), engine_label="", state=SimpleNamespace(emit=lambda *a: None))
             session = Session(controller, 1)
             desktop = SimpleNamespace(translation=SimpleNamespace(loaded={"de_it": object()}), live=SimpleNamespace(recognizer=None))
@@ -271,7 +272,7 @@ class ModelsPageTests(unittest.TestCase):
             window.show_page("models")
             self.assertTrue(window.listen.isHidden(), "the main switch is on the first page only")
             self.assertIn("Ready", text("second"))
-            self.assertEqual((window.flow.working, window.flow.waiting), (set(), {"second", "voices"}))
+            self.assertEqual((window.flow.working, window.flow.waiting), (set(), {"second", "voices", "tiny"}))
 
             window.model_switches["live"].click()
             self.assertEqual(asked, [True])
@@ -287,7 +288,7 @@ class ModelsPageTests(unittest.TestCase):
             session.parts.update(live="working", voices="working")
             session.status(self.STATUS)
             window.show_models()
-            self.assertEqual(window.flow.working, {"sound", "live", "voices", "translation", "subtitles"})
+            self.assertEqual(window.flow.working, {"sound", "live", "tiny", "voices", "translation", "subtitles"})
             self.assertEqual(window.flow.waiting, {"second"})
             session.status(self.STATUS | dict(correcting=True))
             window.show_models()
@@ -295,7 +296,18 @@ class ModelsPageTests(unittest.TestCase):
             session.status(self.STATUS | dict(correcting=True, given_up=["drafts", "voices"]))
             window.show_models()
             self.assertIn("less often", text("second"))
+            place = lambda key, part: window.part_rows[key, part][1].text()  # noqa: E731
+            self.assertIn("Working", place("card", "second"))
+            self.assertIn("Paused", place("card", "voices"))
+            self.assertIn("Working", place("processor", "tiny"))
             self.assertIn("too slow", text("voices"))
+            session.status(self.STATUS | dict(tiny=False))
+            window.show_models()
+            self.assertIn("processor is too slow", text("tiny"))
+            session.status(self.STATUS | dict(tiny_rests=True))
+            self.assertEqual(session.parts["tiny"], "rests")
+            session.status(self.STATUS | dict(tiny=None))
+            self.assertEqual(session.parts["tiny"], "unneeded")
             session.status(self.STATUS | dict(correcting=None, off="gone"))
             self.assertEqual(session.parts["second"], "failed")
 
@@ -311,13 +323,24 @@ class ModelsPageTests(unittest.TestCase):
             session.backend = "CPU"
             window.show_models()
             self.assertIn("Needs the graphics card", text("second"))
+            self.assertIn("Not used", place("card", "second"))
+            self.assertEqual(main.Desktop.usage(SimpleNamespace(live=SimpleNamespace(recognizer=session)))[2], "processor")
             discard(window)
 
     def test_the_meter_sees_this_process(self):
         import os
         from memory import Meter, memory
         meter = Meter()
-        self.assertGreater(meter.read([os.getpid()])[os.getpid()][0], 1 << 20)
+        meter.read([os.getpid()])
+        end = time.monotonic() + .3
+        while time.monotonic() < end:
+            pass
+        found = meter.read([os.getpid()])
+        work, used = found["processor"]
+        self.assertTrue(0 < work.own <= 100 and 0 < work.all <= 100, work)
+        self.assertTrue(1 << 20 < used.own < used.all < used.total, used)
+        for share in found["card"]:
+            self.assertGreaterEqual(share.total, share.own)
         self.assertEqual(memory(0), 0)
         meter.close()
 
@@ -387,6 +410,22 @@ class DownloadTests(unittest.TestCase):
         self.assertEqual(self.model.path.read_bytes(), self.DATA)
         self.assertGreater(len(self.asked), 2)
         self.assertTrue(self.model.installed and told and not self.model.part.exists())
+
+    def test_a_packed_model_is_unpacked(self):
+        import gzip, hashlib
+        from dataclasses import replace
+        whole, self.DATA = self.DATA, gzip.compress(self.DATA)
+        model = replace(self.model, size=len(self.DATA), sha=hashlib.sha256(self.DATA).hexdigest(),
+                        unpacked=len(whole), unpacked_sha=hashlib.sha256(whole).hexdigest())
+        self.assertTrue(self.store.fetch(model))
+        self.assertEqual(model.path.read_bytes(), whole)
+        self.assertTrue(model.installed)
+        self.assertEqual([p.name for p in model.path.parent.iterdir()], [model.path.name])
+        both = self.store.Bundle("tiny", "T", "", (model, replace(model, path=model.path.with_name("b.gguf"))))
+        self.assertTrue(both.begun and not both.installed)
+        told = []
+        self.assertTrue(self.store.fetch(both, told.append) and both.installed)
+        self.assertTrue(all(done > model.size for done in told), "the first file counts as done")
 
     def test_stop_keeps_what_is_there(self):
         self.assertFalse(self.store.fetch(self.model, stopped=lambda: len(self.asked) > 0))

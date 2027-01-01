@@ -6,6 +6,7 @@ mod load;
 #[cfg(windows)] mod capture;
 #[cfg(windows)] mod programs;
 #[cfg(windows)] mod second;
+mod tiny;
 
 #[cfg(windows)]
 fn run() -> ls_core::Result<()> {

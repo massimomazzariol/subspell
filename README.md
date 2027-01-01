@@ -23,7 +23,7 @@
 
 1. Open the [latest release](https://github.com/massimomazzariol/subspell/releases/latest), download the `.msi` file (40 MB) and start it. It asks nothing, needs no administrator and opens the app when it is done.
 2. Windows warns, because the file is not signed: **More info**, then **Run anyway**.
-3. In the app, at **Models**, press **Download all** (2.5 GB, only once).
+3. In the app, at **Models**, press **Download all** (2.6 GB, only once).
 4. Go to **Listening**, turn on the switch and press **Play a sample**.
 5. Drag the captions where you want them.
 
@@ -48,6 +48,8 @@ Every setting, and what to do when no captions appear: **[Guide](docs/GUIDE.md)*
 ## How good is it
 
 Two models work together. The first writes each word at once. The second writes the sentence again with fewer mistakes, every second while someone speaks and once more at the pause.
+
+A small third one, TinyASR, writes German, French, Polish, Russian and Turkish at once where nobody corrects: when the correction is off, not downloaded or paused, and always in Russian and Turkish. The app hears by itself which language is spoken.
 
 Wrong words in percent, lower is better:
 
@@ -124,4 +126,4 @@ Free software under the [GNU GPL 3](LICENSE) or later. You may use, change and p
 
 ## Built on
 
-[Live Subtitles](https://github.com/Nymbo/Live-Subtitles) by Nymbo, NVIDIA Nemotron 3.5 with [parakeet.cpp](https://github.com/mudler/parakeet.cpp), Cohere Transcribe 2.0 with [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp), and Silero VAD. All sources and licenses: [How it works](docs/DESKTOP.md#sources-and-licenses).
+[Live Subtitles](https://github.com/Nymbo/Live-Subtitles) by Nymbo, NVIDIA Nemotron 3.5 with [parakeet.cpp](https://github.com/mudler/parakeet.cpp), [TinyASR](https://github.com/dkaraush/tinyasr) by Telegram, Cohere Transcribe 2.0 with [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp), and Silero VAD. All sources and licenses: [How it works](docs/DESKTOP.md#sources-and-licenses).

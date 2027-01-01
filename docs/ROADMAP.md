@@ -14,7 +14,9 @@ What is still open, in working order. Measurements and rejected ideas are in [EX
 - [ ] Raise each sentence on its own before the second model, for whispers right after a loud scene
 - [ ] While someone speaks, write only the last 6 to 8 s again instead of the whole sentence: less work for weaker graphics cards
 - [ ] Short answers ("ja", "doch", 23 % wrong): write them again together with the sentence before, keep only the new words
-- [ ] Check the languages Cohere Transcribe does not cover, with Parakeet Ultra as a candidate
+- [x] Russian and Turkish, which Cohere Transcribe does not cover: TinyASR writes them
+- [ ] Turkish: the second model still writes some sentences over, in invented words. It must keep out of languages it does not know
+- [ ] The other languages Cohere Transcribe does not cover, with Parakeet Ultra as a candidate
 - [ ] Try the restart after the graphics card stalls, and with the screen really switched off
 
 ## Daily use, best first

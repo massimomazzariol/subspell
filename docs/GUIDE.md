@@ -8,7 +8,7 @@
 ## First start
 
 1. Start the app. The settings open at **Models**, and an icon appears next to the clock.
-2. Press **Download all**. You need 2.5 GB once. You can stop and go on later, also after a restart. The first model alone is enough to start.
+2. Press **Download all**. You need 2.6 GB once. You can stop and go on later, also after a restart. The first model alone is enough to start.
 3. Turn on the switch at the top right of **Listening**, then press **Play a sample**. You hear four sentences and read them on the screen.
 4. Drag the captions where you want them.
 
@@ -50,7 +50,7 @@ Click a shortcut and press the new keys. They work in every program. If another 
 
 ![Models](images/dark-models.png)
 
-**Models** downloads each model and switches it on or off. The first switch is the one of **Listening**, the other two are those of **Captions**. Beside the switch you read what the model does now:
+**Models** downloads each model and switches it on or off. The first switch is the one of **Listening**. Those of Cohere and of the voices are the same as under **Captions**. TinyASR has its switch only here: it writes some languages with fewer mistakes when nobody corrects them. Beside the switch you read what the model does now:
 
 | It says | It means |
 |---|---|
@@ -59,9 +59,13 @@ Click a shortcut and press the new keys. They work in every program. If another 
 | In use | At work |
 | In use, less often | The graphics card is slow or busy: the text is corrected at each pause, not while someone speaks |
 | Paused, the graphics card is too slow | Given up so that the words stay in time. The correction comes back by itself when there is room, the voice colors when you turn listening off and on |
+| Resting while the correction works | TinyASR is not needed now. It writes as soon as the correction is off or paused, or someone speaks Russian or Turkish |
+| Paused, the processor is too slow | Nemotron writes everything. TinyASR tries again after a minute |
 | Stopped | The model could not go on. The log says why |
 
-**In use now** shows, once a second, how much memory, graphics memory and graphics power this app takes, and how late the words are. A graphics card inside the processor has no memory of its own: there, graphics memory is part of the normal memory.
+**In use now** shows, once a second, what runs on the graphics card and what on the processor. The bars say how busy each of them is and how full its memory is: colored is this app, gray are the other programs, the rest is free. The numbers beside the bars are those of this app. Below the bars, each part says whether it is working, resting, paused or off. At the bottom you read how late the words are.
+
+A graphics card inside the processor has no memory of its own: there, its memory is part of the normal memory.
 
 **Folder** opens the place where they are, to delete one or to copy them to another computer. **About** has the version, the log folder and all licenses.
 
@@ -94,7 +98,7 @@ Open **Models** and look at **In use now**. If the words come late, the app does
 
 ### Remove the app
 
-Uninstall **Subspell** in the Windows settings. The models (2.5 GB), settings and logs stay. To delete them, too, remove the folders `Subspell` in `%LOCALAPPDATA%` and `%APPDATA%`.
+Uninstall **Subspell** in the Windows settings. The models (2.6 GB), settings and logs stay. To delete them, too, remove the folders `Subspell` in `%LOCALAPPDATA%` and `%APPDATA%`.
 
 ## Privacy
 

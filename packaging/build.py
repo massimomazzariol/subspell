@@ -69,13 +69,13 @@ def licenses(to):
     texts |= {"Live Subtitles by Nymbo.txt": ROOT / "desktop/live_subtitles/LICENSE",
               "Python.txt": Path(sys.base_prefix) / "LICENSE.txt", "truststore.txt": next(Path(sys.prefix).glob("Lib/site-packages/truststore-*/licenses/LICENSE")),
               "Sample voices.txt": ROOT / "desktop/sample-license.txt",
-              "Subspell.txt": ROOT / "LICENSE", "Subspell, credits.md": ROOT / "NOTICE.md"}
+              "TinyASR.txt": ROOT / "vendor/tinyasr/LICENSE", "Subspell.txt": ROOT / "LICENSE", "Subspell, credits.md": ROOT / "NOTICE.md"}
     crates = subprocess.run(["cargo", "tree", "--locked", "-p", "ls-live", "-e", "normal", "--prefix", "none", "-f", "{p}|{l}"],
                             cwd=ROOT, check=True, capture_output=True, text=True).stdout
     for line in sorted(set(crates.replace(" (*)", "").splitlines())):
         name, _, terms = line.partition("|")
         crate, version = name.split()[:2]
-        if crate.startswith("ls-"):
+        if crate.startswith("ls-") or crate == "tinyasr":  # ours, and the copy in vendor
             continue
         found = [p for p in CARGO.glob(f"registry/src/*/{crate}-{version.lstrip('v')}/LICENSE*") if "APACHE" not in p.name.upper()]
         if found:

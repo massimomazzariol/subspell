@@ -11,7 +11,7 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, QSettings, QTimer, Signal
 
 import render
-from engine import ASR, DIAR, reason, second_installed
+from engine import ASR, DIAR, reason, second_installed, tiny_installed
 from live_subtitles import app, overlay, paths
 from live_subtitles.languages import LANGUAGES
 from native import Session, outputs
@@ -29,9 +29,9 @@ DELAYS = 25  # the newest sound blocks, one second: the slowest of them is shown
 SIDE_MARGIN, BOTTOM_MARGIN = 0.03, 0.06  # of the screen
 # An engine that ran this long and then failed is started again. One that fails sooner gives way to the next.
 STEADY_S = 60
-OPTION_KEYS = dict(second="second", voices="speakers")
+OPTION_KEYS = dict(second="second", voices="speakers", tiny="tiny")
 # Shown on the models page.
-ENGINES = dict(Vulkan="The speech models run on the graphics card through Vulkan, a standard that AMD, NVIDIA and Intel cards support.",
+ENGINES = dict(Vulkan="The speech models run on the graphics card through Vulkan, a standard that AMD, NVIDIA and Intel cards support. TinyASR needs only the processor.",
                CPU="The graphics card could not run the main model, so it runs on the processor, without correction and voice colors.")
 overlay.paint_captions = render.paint
 
@@ -74,6 +74,7 @@ class Controller(app.LiveController):
         gpu = self.backend == "Vulkan"
         self.muted = muted_too()
         self.second = gpu and second_installed() and chosen("second")
+        self.tiny = gpu and tiny_installed() and chosen("tiny")
         self.speakers = gpu and DIAR.is_file() and chosen("voices")
         super().start()
 
@@ -242,19 +243,18 @@ class Desktop(app.App):
             return {}
         parts = session.parts.copy()
         if session.backend == "CPU":
-            parts = dict(second="card", voices="card") | parts
+            parts = dict(second="card", voices="card", tiny="card") | parts
         pairs = [pair for pair, loaded in self.translation.loaded.copy().items() if loaded] if self.translation else []
         return parts | dict.fromkeys(pairs, "working")
 
     def usage(self):
-        """The processes behind the models, and how many seconds late the words are (None: nothing to tell)."""
+        """The processes of this app, how many seconds late the words are (None: nothing to tell), and where they are written."""
         session = self.live.recognizer
-        processes, late = {"This window": os.getpid()}, None
+        processes, late = [os.getpid()], None
         if session and session.proc:
-            words = "Words and voices" if session.parts.get("voices") in ("loading", "working") else "Words"
-            processes = {words: session.proc.pid} | ({"Correction": session.helper} if session.helper else {}) | processes
+            processes += [pid for pid in (session.proc.pid, session.helper) if pid]
             late = max((queue + total for queue, _, total in list(session.stats)[-DELAYS:]), default=0) / 1000
-        return processes, late
+        return processes, late, "processor" if session and session.backend == "CPU" else "card"
 
     def place(self, side):
         """Bottom of the screen at the left, center or right, with the text starting from that side."""

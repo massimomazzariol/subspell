@@ -1,4 +1,4 @@
-use crate::{alphabet, audio::QUEUE_BLOCKS, capture, leveler::Leveler, load::{Load, Part}, second::{Second, Work}};
+use crate::{alphabet, audio::QUEUE_BLOCKS, capture, leveler::Leveler, load::{Load, Part}, second::{Second, Work}, tiny::Tiny};
 use ls_core::{BLOCK, Result, SAMPLE_RATE, captions::Captions};
 use ls_inference::{Model, diar::Diarizer, nemo::Nemo};
 use serde_json::{Value, json};
@@ -109,6 +109,12 @@ pub fn run() -> Result<()> {
             .inspect_err(|e| ls_core::warn(format_args!("WARNING: second pass off: {e}"))).ok(),
         _ => None,
     };
+    // Optional too, and on the processor.
+    let mut tiny = match std::env::var("LS_TINY_MODELS") {
+        Ok(folder) if backend == "Vulkan" => Tiny::open(&folder, language)
+            .inspect_err(|e| ls_core::warn(format_args!("WARNING: TinyASR off: {e}"))).ok().flatten(),
+        _ => None,
+    };
     let mut parts = Vec::new();
     if second.is_some() { parts.push(Part::Drafts); }
     if diar.is_some() { parts.push(Part::Voices); }
@@ -149,17 +155,24 @@ pub fn run() -> Result<()> {
     'streams: loop {
         let mut stream = model.as_mut().map(|m| m.start(language)).transpose()?;
         loop {
-            let again = second.as_mut().map(|s| s.updates(samples as f64 / SAMPLE_RATE as f64)).unwrap_or_default();
+            let now = samples as f64 / SAMPLE_RATE as f64;
+            let mut written = tiny.as_mut().map(|t| t.updates(now)).unwrap_or_default();
+            if !written.is_empty() {
+                if let Some(s) = &mut second { written.iter_mut().for_each(|u| { s.rewritten(u); s.filter(u); }); }
+                send(&json!({"updates":written,"samples":samples,"batch":[],"segments":null}), &[])?;
+            }
+            let again = second.as_mut().map(|s| s.updates(now)).unwrap_or_default();
             again.iter().for_each(|u| letters.learn(u));
             if !again.is_empty() {
                 send(&json!({"updates":again,"samples":samples,"batch":[],"segments":null}), &[])?;
             }
             // Null once it stopped, false while it loads.
             let ready = second.as_ref().filter(|s| s.report["off"].is_null()).map(Second::ready);
-            if told != Some((ready, load.given_up().len())) {
-                told = Some((ready, load.given_up().len()));
+            let news = (ready, load.given_up().len(), tiny.as_ref().map(|t| (t.working(), t.rests())));
+            if told != Some(news) {
+                told = Some(news);
                 let given_up: Vec<_> = load.given_up().iter().map(|p| p.name()).collect();
-                send(&json!({"status":{"correcting":ready,"pid":second.as_ref().map(Second::pid),"given_up":given_up,
+                send(&json!({"status":{"correcting":ready,"pid":second.as_ref().map(Second::pid),"given_up":given_up,"tiny":news.2.map(|t| t.0),"tiny_rests":news.2.is_some_and(|t| t.1),
                     "off":second.as_ref().map(|s| &s.report["off"]),
                     "share":share,"voices_later_s":if slow { VOICES_SLOW_LATER_S } else { 0. }}}), &[])?;
             }
@@ -232,6 +245,7 @@ pub fn run() -> Result<()> {
                     updates.push(update);
                 }
             }
+            if let Some(t) = &mut tiny { t.audio(pcm, samples); }
             if idle >= PAUSE_SAMPLES {
                 let tail = if let Some(mut s) = stream.take() {
                     vec![s.finalize()?]
@@ -249,8 +263,10 @@ pub fn run() -> Result<()> {
                 active = false;
             }
             updates.iter_mut().for_each(|u| letters.apply(u));
+            if let Some(t) = &mut tiny { t.live(&mut updates, !active, load.has(Part::Correction) && second.as_ref().is_some_and(Second::ready)); }
             if let Some(s) = &mut second {
                 for update in &mut updates {
+                    s.rewritten(update);
                     s.filter(update);
                 }
             }
@@ -282,6 +298,7 @@ pub fn run() -> Result<()> {
     let report = worker.join().map_err(|_| "capture panicked")??;
     send(&json!({"capture": report,"batch":batch,"synthetic":synthetic,"gain_db":leveler.gain_db(),
                  "second":second.as_ref().map(|s| &s.report),
+                 "tiny_switches":tiny.as_ref().map(|t| t.switches),
                  "share":share,"given_up":load.given_up().iter().map(|p| p.name()).collect::<Vec<_>>(),"ipc_ms":ipc.as_secs_f64()*1000.}), &[])?;
     if let Some(error) = report["error"].as_str() {
         return Err(error.to_owned().into());

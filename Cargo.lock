@@ -38,14 +38,14 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "ls-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "ls-inference"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "libloading",
  "ls-core",
@@ -54,17 +54,18 @@ dependencies = [
 
 [[package]]
 name = "ls-live"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "ls-core",
  "ls-inference",
  "serde_json",
+ "tinyasr",
  "wasapi",
 ]
 
 [[package]]
 name = "ls-replay"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "ls-core",
  "ls-inference",
@@ -196,6 +197,10 @@ dependencies = [
  "quote",
  "syn 3.0.10",
 ]
+
+[[package]]
+name = "tinyasr"
+version = "0.1.0"
 
 [[package]]
 name = "unicode-ident"

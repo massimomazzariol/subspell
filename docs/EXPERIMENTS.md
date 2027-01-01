@@ -4,6 +4,94 @@ Every trial that shaped the product, including the ones that failed. Newest firs
 
 All measurements: the same Windows 11 PC with a fast graphics card.
 
+## 2027-01-01: TinyASR inside the app (built, where nobody corrects)
+
+It must be told the language, so the small words of Nemotron tell it ("und", "nicht"). In clips of one language this chose the wrong one in 0 to 2 %. It writes German, French, Polish, Russian and Turkish. In English, Spanish, Italian and Portuguese it was no better, Japanese and Chinese are not built in.
+
+The real engine, spoken language on automatic, wrong words in percent with TinyASR / without. "Changed" is how many words were taken back from the screen.
+
+| Stream | Not corrected | Corrected | Changed, corrected |
+|---|---|---|---|
+| Podcast, 12 min | **10.9** / 16.9 | - | - |
+| Podcast, 2 min | **11.7** / 17.8 | 9.4 / 9.4 | 125 / 97 |
+| German with film sound, 6 clips | **13.7** / 28.6 | 8.7 / 11.2 | 141 / 102 |
+| Film scene that switches languages, 10 dB | **20.7** / 26.8 | 11.9 / 12.5 | 323 / 175 |
+| Languages switching, 0.8 s apart | 31.3 / 31.7 | 5.0 / 5.3 | - |
+| French read | 8.7 / 9.4 | 5.4 / 4.7 | - |
+| Polish read | 27.1 / 29.2 | 8.3 / 8.3 | - |
+| Russian read, nobody corrects it | 11.7 / 13.3 | **6.3** / 11.1 | 76 / 68 |
+| Turkish read, nobody corrects it | - | **28.2** / 39.8 | 124 / 104 |
+
+- **With the correction** the text ends about as good without TinyASR, but more words change and most settle later: 0.65 s against 0.28 s on average in the podcast. The same with corrections only at the pauses, as on a slow graphics card. So TinyASR rests while the second model works, and the numbers are those without it again.
+- **The price without the correction:** in 12 min of podcast, 675 words were taken back instead of 424, and a word stands for good after 0.44 s instead of 0.09 s on average.
+- **A film with music has no pause.** The first version changed between the two models only at a pause and kept all sound until then. Now it changes at once, and keeps at most 60 s.
+- **Small sets:** most have 100 to 490 words each. In the clips with film sound, 2.5 points are 4 words.
+- **The start was taken for a slow processor.** In a second round with other clips, TinyASR switched itself off in 5 of 30 streams and never came back: whoever starts in the middle first has to hear up to 60 s again. Now it hears at most 10 s again, writes once it is less than 1 s behind, and after a real pause tries again. The table below is after that.
+- **Turkish** has whole sentences of invented Latin capitals, with and without TinyASR: the second model writes over them although it does not know the language. Open.
+- **Guessing among all languages** with every small word counting the same confused Spanish, French and Italian. A word that several languages have now counts less.
+
+Second round, mostly other clips, spoken language on automatic, not corrected, wrong words in percent:
+
+| Stream | With TinyASR | Without |
+|---|---|---|
+| Another podcast, 12 min | **9.6** | 14.7 |
+| German read | **11.0** | 21.2 |
+| German talk | **11.5** | 18.6 |
+| German, several voices | **23.4** | 31.9 |
+| German, echo | **16.6** | 27.2 |
+| German whispers (synthetic) | **19.2** | 28.7 |
+| German, voices in the background | **21.5** | 26.0 |
+| German with film sound | **16.2** | 19.6 |
+| German with English words | 20.1 | 20.5 |
+| French read | **9.0** | 14.8 |
+| French with English words | 19.2 | **13.0** |
+| Polish read | **8.0** | 18.8 |
+| Russian read | **8.6** | 13.1 |
+| Turkish read | 16.0 | 18.2 |
+| Languages switching, 0.3 s apart | **21.6** | 25.0 |
+| Imitated film, 30 min, five languages, no pause | **28.9** | 33.8 |
+
+- **Exactly the same with and without** in English, Italian, Spanish, Portuguese and Japanese, and nothing written in 20 clips without speech.
+- **With the correction** the same mistakes as without in German and in switching languages. In an imitated film of 6 min it woke up for Russian: 12.6 against 13.2 %.
+- **Sound eight times as fast**, for a processor that is too slow: it pauses, and the text is the one of Nemotron.
+- **Memory** stayed the same for 30 min.
+- **French with English words** is the one set that gets worse.
+- **Dutch was taken out again:** 14.6 against 13.8 %, and twice the work for the processor (0.6 of a core).
+
+## 2026-12-31: TinyASR of Telegram as the live model
+
+Apache 2.0, Rust, about 35 MB for each group of languages, runs on the processor alone. Commit `c2e03f2`, German and French in one file. It takes exactly one language, which was given to it here. Nemotron found the language itself; on the sets where it was given too, it was no better overall.
+
+Wrong words in percent, the same clips, live text at the end of each clip:
+
+| Set | TinyASR | Nemotron 3.5 q8_0 | Cohere (correction) |
+|---|---|---|---|
+| German read | **7.5** | 11.0 | 2.6 |
+| German talk | **11.0** | 16.1 | 9.2 |
+| German, film sound 5 dB below | **14.2** | 24.0 | 3.3 |
+| German whispers (synthetic) | **12.2** | 22.6 | 3.2 |
+| German, short answers (69 words) | 39.1 | 44.9 | 20.3 |
+| German with English words | 17.2 | 16.7 | 5.5 |
+| French with English words | 22.7 | **15.5** | 9.9 |
+| English real | 15.3 | 15.7 | 7.4 |
+| Languages switching, 0.8 s apart | 38.6 | **23.1** | - |
+
+Long streams, German given, Nemotron in the real engine without correction:
+
+| Stream | TinyASR | Nemotron 3.5 |
+|---|---|---|
+| Podcast, 5 min | **9.5** | 18.0 |
+| German book, 2.8 min | **6.9** | 14.3 |
+| German with film sound, 2.6 min | **23.2** | 34.2 |
+| Film scene that switches languages, 10 dB | 38.1 | **26.8** |
+| The same, 0 dB | 43.2 | **34.8** |
+
+- **Delay** of a correct word, in sound time without computing: median 0.08 s against 0.36 s, slowest 10 % 0.64 against 0.60 s. But the slowest 1 % took 3.2 s against 0.8 s, and twice as many words change after they appeared (71 against 37 in 100).
+- **Load:** 0.25 to 0.30 of one processor core, one step at most 0.34 s. No graphics card. Slower processors not measured.
+- **No words invented** in 22 clips without speech, as with Nemotron.
+- **Its language finder** was right in 82 % of the German clips after 3 s of speech and 88 % after 5 s, all other languages 94 and 97 %. Too often wrong to choose the language alone.
+- **Conclusion:** better than Nemotron when the language is known and stays the same, worse when it changes. Inside the app: see above.
+
 ## 2026-12-28: a slow graphics card, and less memory (built)
 
 On slow graphics cards, such as those inside a processor, the captions of 0.1.0 fell behind after about 20 s. A test that plays the sound six times as fast leaves the graphics card a sixth of the time, and shows the same: podcast, 3 min, all three models.

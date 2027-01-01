@@ -2,6 +2,14 @@
 
 What changed in each version. The measurements behind it: [Experiments](docs/EXPERIMENTS.md).
 
+## 0.2.0, 1 January 2027
+
+- **A third model for the words, TinyASR by Telegram.** It runs on the processor and writes German, French, Polish, Russian and Turkish where nobody corrects: when the correction is off, not downloaded or paused, and always in Russian and Turkish. The app hears which language is spoken and switches by itself, also in the middle of a film.
+- **Result without the correction:** 10.9 instead of 16.9 % wrong words in a German podcast of 12 minutes, 11.5 instead of 18.6 % in a German talk, 8.6 instead of 13.1 % in Russian. French with English words in it is the exception: 19.2 instead of 13.0 %.
+- With the correction on, nothing changes in the other languages: TinyASR rests and takes no memory.
+- It has its own switch at **Models**. Download: 0.13 GB more.
+- **In use now**, on the Models page, shows what runs on the graphics card and what on the processor, with bars for work and memory: colored is this app, gray are the other programs.
+
 ## 0.1.1, 28 December 2026
 
 On slow graphics cards, 0.1.0 worked but fell behind after about 20 seconds. This version is made for them.

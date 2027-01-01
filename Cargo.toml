@@ -1,14 +1,16 @@
 [workspace]
 resolver = "3"
 members = ["crates/core", "crates/inference", "crates/replay", "crates/live"]
+exclude = ["vendor/tinyasr"]
 
 [workspace.package]
 edition = "2024"
 rust-version = "1.96"
-version = "0.1.1"
+version = "0.2.0"
 
 [workspace.dependencies]
 serde_json = { version = "1", features = ["float_roundtrip"] }
 libloading = "=0.8.9"
 ls-core = { path = "crates/core" }
 ls-inference = { path = "crates/inference" }
+tinyasr = { path = "vendor/tinyasr" }
