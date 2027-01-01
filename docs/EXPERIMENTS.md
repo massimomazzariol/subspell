@@ -1,6 +1,6 @@
 # Experiment log
 
-Every trial that shaped the product, including the ones that failed. Newest first. The first trials, up to 22 December 2026, are not published.
+Every trial that shaped the product, including the ones that failed. Newest first.
 
 All measurements: the same Windows 11 PC with a fast graphics card.
 
@@ -218,14 +218,9 @@ Real app, isolated settings, no playback. Seconds from launch.
 
 - **Python was not the cause.** Imports take 0,3 to 0,5 s.
 - **Model check, 6,4 s.** SHA-256 of 1,7 GB at every launch. The result is now stored and reused until the file's size or times change. Libraries are still hashed at every launch.
-- **First window, 5,0 s.** For a plain window Qt 6,12 calls `Direct3DCreate9` to identify the graphics card, and AMD's driver waits 5 s there. Found with a native stack sample. An empty Qt window has the same delay, a raw Win32 window does not. `Dialog`, `Tool` and `SplashScreen` windows skip the query.
+- **First window, 5,0 s.** For a plain window Qt 6.12 calls `Direct3DCreate9` to identify the graphics card, and AMD's driver waits 5 s there. Found with a native stack sample. An empty Qt window has the same delay, a raw Win32 window does not. `Dialog`, `Tool` and `SplashScreen` windows skip the query.
 - **Tried without effect:** explicit window position, Fusion style, accessibility off, `nowmpointer`, input method off, `QT_OPENGL=desktop` and `software`.
 - **Wrong guess, corrected by measurement:** that hashing froze the window. Removing it left the freeze unchanged.
-
-## 2026-12-23: look and menus
-
-- The night scene inherited from the original project is replaced by voices drawn as colored sound. See [STYLE-GUIDE.md](STYLE-GUIDE.md).
-- Tray menu: 11 entries reduced to 5. Media lookup, video files and jobs do not exist in this version; the log folder moved to Settings, Listening.
 
 ## 2026-12-23: automatic level for the recognizer (accepted)
 
@@ -262,7 +257,7 @@ Nemotron 3.5 Q8 streaming, right context 3, 42 clips in German, Italian, French 
 What building it showed:
 
 - **Fast language switches are a real weakness.** With 0,8 s between sentences Nemotron 3.5 garbles or drops the French one, and Nemotron Unified loses the start or the whole of sentences. With 1,8 s the app closes each utterance and all four are correct. The sample uses 1,8 s. To do: a test set with fast switches.
-- **Capture follows the Windows volume on this HDMI output.** The same file arrived with a peak of 0,023 and later 0,075, against 0,77 in the file. To do: streaming tests at low level.
+- **Capture follows the Windows volume on some outputs.** The same file arrived with a peak of 0,023 and later 0,075, against 0,77 in the file. To do: streaming tests at low level.
 - **At 1/32 of the level** the current engine mostly lost 5 of 32 sentences, against 1 of 32 at full level (eight start offsets, 0,8 s pauses). All or most of the losses are the French sentence. Too small a test to choose a remedy.
 - **False alarm:** the first runs captioned only English because the test script forced that language. The app itself starts with automatic detection and saves it.
 
@@ -375,7 +370,7 @@ Cutting early costs words, a lower voice threshold saves whispers. Chosen: pause
 - **Very short sounds:** "うん?" and "Oh." appeared where Nemotron had heard nothing, 0,3 s long and with a voice probability above 0,8. What only the second model hears is now added from 0,6 s on.
 - The translation line follows the corrected sentence, unless someone already speaks again.
 
-**Reviews by Codex and agy.** Accepted: own process, cutting by voice and not by words, a limit for late results, the language check, a capture queue of 10 s instead of 1,3 s, following a change of the Windows default output, corrected translation, automatic level for the CPU, DirectML and Enhanced engines too. Not accepted: "reserved lines stay after translation is turned off" (the original code resets them). Following the default output is not tested on a real change.
+**After a review of the code.** Accepted: own process, cutting by voice and not by words, a limit for late results, the language check, a capture queue of 10 s instead of 1,3 s, following a change of the Windows default output, corrected translation, automatic level for the CPU, DirectML and Enhanced engines too. Not accepted: "reserved lines stay after translation is turned off" (the original code resets them). Following the default output is not tested on a real change.
 
 **Automatic level after loud sound** (a point from the reviews). 12 s of loud sound without speech, then a clip 20 dB quieter, 42 clips, 1201 words, `tools/bench_level.py raw,limit,limit5,limit3 <volume> 1 loud`:
 
@@ -406,7 +401,7 @@ Idea: the sentences before tell the language and the topic, so a hum in German s
 
 `desktop/film.py <recording> silent`: the real app with correction and voice colors, the same 112 minutes, fed to the engine in real time instead of played.
 
-| Measure | One model, this morning | Both models |
+| Measure | One model | Both models |
 |---|---|---|
 | Word error rate against the published transcript | 14,0 % | 7,8 % |
 | Interruptions of listening | 0 | 0 |
@@ -454,7 +449,7 @@ Old spellings in the books count as errors, mostly in Italian.
 
 **Fallback engines** with the automatic level, one English whisper of 12 s through Windows: DirectML 0 of 24 words wrong, processor 1 of 24.
 
-**Repeated and passed.** One hour of the same conversation through the HDMI output, screen kept awake as a player does (`research/evidence/film/20261223-211256`): one single "live" state, no sound discontinuity, exit 0. Wrong words 12,9 % live, 6,1 % after correction. 219 sentences corrected, none late, no errors, median 0,38 to 0,49 s, worst 0,74 s. Caption delay the same at the end as at the start (0,4 s).
+**Repeated and passed.** One hour of the same conversation through the HDMI output, screen kept awake as a player does: one single "live" state, no sound discontinuity, exit 0. Wrong words 12,9 % live, 6,1 % after correction. 219 sentences corrected, none late, no errors, median 0,38 to 0,49 s, worst 0,74 s. Caption delay the same at the end as at the start (0,4 s).
 
 Memory of both engine processes stayed level. The Python part grew by about 23 MiB in the hour. That was the test, not the app: without storing measurements it stayed between 804 and 807 MiB over 30 minutes of the same recording (fed at four times the speed).
 
@@ -473,13 +468,13 @@ Memory of both engine processes stayed level. The Python part grew by about 23 M
 
 ## 2026-12-24: the engine died when the screen went to sleep
 
-**Found in the log of a night of use.** After 1 h 43 min the engine ended with code 101 and the app went on for eight hours with the old engine, without correction. Cause: when the audio output disappears the engine writes a warning. The app has no console, so its error output was a pipe that nobody reads, and `eprintln!` panics there. Reproduced: exit 1 with a console, 101 without. The test of 23 December ran with a console and could not see it.
+**Found in a long run.** After 1 h 43 min the engine ended with code 101 and the app went on for eight hours with the old engine, without correction. Cause: when the audio output disappears the engine writes a warning. The app has no console, so its error output was a pipe that nobody reads, and `eprintln!` panics there. Reproduced: exit 1 with a console, 101 without. The test of 23 December ran with a console and could not see it.
 
 **Fixed.** Warnings can no longer end the engine (`ls_core::warn`). They go to `engine.log` in the log folder. An engine that ran for a minute and then fails is started again instead of giving way to the old one. Checked by killing it in the real app: back in 1 s, same engine, with correction. The same now holds when the graphics card stalls for 10 s ("audio transport aborted"), which used to stop the captions until they were turned on by hand. That case happened when three test engines ran beside the app; its restart was not provoked again.
 
-## 2026-12-24: ideas of Codex and agy for films
+## 2026-12-24: more ideas for films
 
-Both read the code and advised without running it. Measured one engine at a time, wrong words in percent:
+Measured one engine at a time, wrong words in percent:
 
 | | Now | More audio around a sentence (0,25 s) | More sensitive voice detector (0,2) |
 |---|---|---|---|
@@ -489,9 +484,9 @@ Both read the code and advised without running it. Measured one engine at a time
 | Invented words in 8 clips without speech | 0 | 0 | 0 |
 
 - **Neither is taken.** The differences are 2 to 4 words of 488, less than chance.
-- **The rule that keeps the live words if both models disagree (30 %)** was named by both as a cause of errors in films. In both film scenes it did not act once, so changing it gains nothing there. On whispers it acted 3 times; not looked into.
+- **The rule that keeps the live words if both models disagree (30 %)** was suspected to cause errors in films. In both film scenes it did not act once, so changing it gains nothing there. On whispers it acted 3 times; not looked into.
 - **What is wrong in loud scenes is missing words**, 63 of 101 errors at 0 dB.
-- **Mixing 5,1 sound ourselves** gains nothing on this computer: Windows delivers two channels, the player has already mixed.
+- **Mixing 5.1 sound ourselves** gains nothing where Windows delivers two channels: the player has already mixed.
 - **The language Cohere heard** is always empty in this runtime, so it cannot tell the source of a translation.
 
 ## 2026-12-24: translation into a chosen language
@@ -506,15 +501,15 @@ Present translators, 60 FLEURS sentences each, `tools/bench_translate.py old`, c
 
 ## 2026-12-25: captions while Windows is muted
 
-Loopback of an output follows the volume and mute on some outputs. Loopback of all processes (Windows 10 2004 or newer) takes the sound before both. Same sample, Windows muted, LG HDR 4K output, both captures at once for 9 s: peak 0,0000 against 0,7106. In the app, 20 s: 0 words against 33.
+Loopback of an output follows the volume and mute on some outputs. Loopback of all processes (Windows 10 2004 or newer) takes the sound before both. Same sample, Windows muted, both captures at once for 9 s: peak 0,0000 against 0,7106. In the app, 20 s: 0 words against 33.
 
 Taken as an option, off by default (`muted`, "Captions while muted"), because it hears every program on every output and "Listen to" no longer applies. Not measured: accuracy against the normal capture at a good volume, a whole film, and a program turned down in the Windows mixer.
 
 ## 2026-12-25: new models looked at, none tested
 
-- **VoxNexus-ASR** (arXiv 2612,14803): streaming, 24 to 28 million parameters, but only Chinese and English.
-- **VibeVoice-ASR-Streaming** (arXiv 2609,02812): knows German, but the smaller of two versions has 1,5 billion parameters, and the paper gives 1,5 to 2 s of delay.
-- **TranscribePsy-250M** (arXiv 2612,01891): 25 languages, not streaming, learned from Parakeet TDT v3, which was already behind here.
+- **VoxNexus-ASR** (arXiv 2612.14803): streaming, 24 to 28 million parameters, but only Chinese and English.
+- **VibeVoice-ASR-Streaming** (arXiv 2609.02812): knows German, but the smaller of two versions has 1,5 billion parameters, and the paper gives 1,5 to 2 s of delay.
+- **TranscribePsy-250M** (arXiv 2612.01891): 25 languages, not streaming, learned from Parakeet TDT v3, which was already behind here.
 
 ## 2026-12-25: taking music and effects away first (rejected)
 

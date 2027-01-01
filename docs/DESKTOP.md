@@ -52,18 +52,13 @@ uv pip install --python .venv\Scripts\python.exe pyinstaller
 .venv\Scripts\python.exe packaging\build.py
 ```
 
-Needs Visual Studio with C++ (for the Microsoft runtime libraries) and WiX 5, the last version without a maintenance fee:
+Needs Visual Studio with C++ (for the Microsoft runtime libraries) and WiX 5:
 
 ```powershell
 dotnet tool install wix --version 5.0.2 --tool-path .cache\wix --add-source https://api.nuget.org/v3/index.json
 ```
 
 The result is an `.msi` in `dist`. It is not signed, so Windows SmartScreen warns at the first start.
-
-## Publish a version
-
-1. Raise `__version__` in `desktop/live_subtitles/__init__.py` and `version` in `Cargo.toml`, write what changed in `CHANGELOG.md`, build, commit and push.
-2. Create the release with the tag `v<version>` and the installer from `dist`.
 
 ## Settings window
 

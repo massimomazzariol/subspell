@@ -88,8 +88,8 @@ class DesktopTests(unittest.TestCase):
         window.sample.click()
         window.listen.click()
         self.assertEqual(asked, ["sample", "listen"])
-        window.set_state("live", "Listening to LG \u00b7 Rust \u00b7 Vulkan")
-        self.assertEqual((window.listen.isChecked(), window.state_label.text()), (True, "Listening to LG"))
+        window.set_state("live", "Listening to TV \u00b7 Rust \u00b7 Vulkan")
+        self.assertEqual((window.listen.isChecked(), window.state_label.text()), (True, "Listening to TV"))
         window.set_state("off", "")
         self.assertEqual((window.listen.isChecked(), window.state_label.text(), len(asked)), (False, settings_view.OFF_TEXT, 2))
 
