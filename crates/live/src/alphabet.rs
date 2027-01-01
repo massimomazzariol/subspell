@@ -14,6 +14,7 @@ const LATIN_WORDS: usize = 3;
 pub enum Alphabet { Latin, Greek, Arabic, Chinese, Korean, Other(u32) }
 
 impl Alphabet {
+    pub const CYRILLIC: Self = Self::Other(0x400);
     /// The second model writes these languages, so it can tell them from others. Japanese counts as Chinese.
     pub fn second_knows(self) -> bool { !matches!(self, Self::Other(_)) }
 }
@@ -28,7 +29,7 @@ pub fn alphabet(text: &str) -> Option<Alphabet> {
             0x600..=0x77f | 0xfb50..=0xfdff | 0xfe70..=0xfeff => return Some(Alphabet::Arabic),
             0x3000..=0x30ff | 0x3400..=0x9fff | 0xf900..=0xfaff => return Some(Alphabet::Chinese),
             0x1100..=0x11ff | 0xac00..=0xd7af => return Some(Alphabet::Korean),
-            0x400..=0x52f => return Some(Alphabet::Other(0x400)),
+            0x400..=0x52f => return Some(Alphabet::CYRILLIC),
             other => return Some(Alphabet::Other(other & !0x7f)), // the Indian alphabets have 128 places each
         }
     }

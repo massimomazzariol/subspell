@@ -21,9 +21,9 @@
 
 ## Install it
 
-1. Open the [latest release](https://github.com/massimomazzariol/subspell/releases/latest), download the `.msi` file (40 MB) and start it. It asks nothing, needs no administrator and opens the app when it is done.
+1. Open the [latest release](https://github.com/massimomazzariol/subspell/releases/latest), download the `.msi` file (43 MB) and start it. It asks nothing, needs no administrator and opens the app when it is done.
 2. Windows warns, because the file is not signed: **More info**, then **Run anyway**.
-3. In the app, at **Models**, press **Download all** (2.6 GB, only once).
+3. In the app, at **Models**, press **Download all** (2,6 GB, only once).
 4. Go to **Listening**, turn on the switch and press **Play a sample**.
 5. Drag the captions where you want them.
 
@@ -45,37 +45,77 @@ Every setting, and what to do when no captions appear: **[Guide](docs/GUIDE.md)*
 | ![Listening page](docs/images/dark-listening.png) | ![Appearance page](docs/images/dark-appearance.png) |
 | ![Captions page](docs/images/dark-captions.png) | ![Models page](docs/images/dark-models.png) |
 
-## How good is it
+## The models do the work
 
-Two models work together. The first writes each word at once. The second writes the sentence again with fewer mistakes, every second while someone speaks and once more at the pause.
+Subspell itself recognizes no speech. It catches the sound, hands it to speech models and puts their answers on the screen in time. How good the captions are in your language depends mostly on these models. They are free to use, made by others, and you download them in the app with one click:
 
-A small third one, TinyASR, writes German, French, Polish, Russian and Turkish at once where nobody corrects: when the correction is off, not downloaded or paused, and always in Russian and Turkish. The app hears by itself which language is spoken.
+| Model | What it does | Languages | Download |
+|---|---|---|---|
+| Nemotron 3.5, by NVIDIA | Writes each word at once and hears which language is spoken | 28 | 1,0 GB |
+| Cohere Transcribe 2.0, by Cohere | Corrects each sentence, every second while someone speaks and once more at the pause | 14 | 1,4 GB |
+| TinyASR, by Telegram | Writes in place of Nemotron where nobody corrects | 8 | 0,1 GB |
+| Nemotron 3 diarization, by NVIDIA | Tells the voices apart, for the colors | any | 0,1 GB |
 
-Wrong words in percent, lower is better:
-
-| Audio | First model only | Both |
-|---|---|---|
-| German audiobooks, 27 min | 10.9 | **5.0** |
-| German conversation, 1 hour | 12.9 | **6.1** |
-| Languages that keep changing, 8 clips | 27.0 | **5.0** |
-| German with English words | 11.9 | **6.6** |
-| Imitated film, 4 min, film sound 10 dB below the voices | 26.4 | **12.5** |
-| The same, film sound as loud as the voices | 33.6 | **20.9** |
-
-In the imitated film, a word reaches its final form 0.6 s after it was spoken on average, and within 1.8 s in nine cases of ten.
-
-Most sets are small, and the films are speech mixed with film sound, not real films. Every trial, also the failed ones: [Experiments](docs/EXPERIMENTS.md).
+Only the first is needed. Each has its own switch. When a better model for a language appears, it can take the place of an old one.
 
 ## Languages
 
-The first model writes the words at once, in 32 languages. The second, much more exact one corrects them, but knows only 14. In all others you read what the first model wrote.
+All 29 languages had the same test, each with 20 sentences read aloud by different people, on the real app with everything switched on and the language left on automatic:
 
-| | Languages |
-|---|---|
-| **Written and corrected** | German, English, French, Italian, Spanish, Portuguese, Dutch, Polish, Greek, Arabic, Chinese, Japanese, Korean, Vietnamese |
-| **Written, not corrected** | The others the first model knows, such as Russian and Turkish. Expect more mistakes |
+| Language | Written by | Corrected | Wrong words | Result |
+|---|---|---|---|---|
+| Italian | Nemotron | yes | 1,2 % | Very good |
+| Spanish | Nemotron | yes | 1,4 % | Very good |
+| Korean | Nemotron | yes | 2,7 % * | Very good |
+| Japanese | Nemotron | yes | 2,8 % * | Very good |
+| German | Nemotron | yes | 3,1 % | Very good |
+| Portuguese | Nemotron | yes | 3,4 % | Very good |
+| Dutch | Nemotron | yes | 3,6 % | Very good |
+| Polish | Nemotron | yes | 3,6 % | Very good |
+| Vietnamese | Nemotron | yes | 3,6 % | Very good |
+| French | Nemotron | yes | 4,3 % | Very good |
+| English | Nemotron | yes | 5,6 % | Very good |
+| Chinese | Nemotron | yes | 5,7 % * | Very good |
+| Greek | Nemotron | yes | 5,8 % | Very good |
+| Slovak | TinyASR | no | 6,1 % | Good |
+| Turkish | TinyASR | no | 7,2 % | Good |
+| Ukrainian | TinyASR | no | 7,3 % | Good |
+| Russian | TinyASR | no | 9,5 % | Good |
+| Arabic | Nemotron | yes | 10,3 % | Good |
+| Czech | TinyASR | no | 12,0 % | Good |
+| Hindi | Nemotron | no | 13,5 % | Usable |
+| Bulgarian | Nemotron | no | 15,9 % | Usable |
+| Romanian | Nemotron | no | 24,4 % | Needs tuning |
+| Swedish | Nemotron | no | 25,9 % | Needs tuning |
+| Finnish | Nemotron | no | 29,9 % | Needs tuning |
+| Hungarian | Nemotron | no | 31,7 % | Needs tuning |
+| Croatian | Nemotron | no | 32,7 % | Needs tuning |
+| Estonian | Nemotron | no | 32,9 % | Needs tuning |
+| Danish | Nemotron | no | 33,4 % | Needs tuning |
+| Norwegian | Nemotron | no | 39,5 % | Needs tuning |
 
-Measured so far: mostly German, less English, Italian and French, a few clips of Russian, Turkish and Japanese.
+\* Wrong characters, because these languages are written without spaces or count words in another way.
+
+- **Very good, good:** ready for daily use. **Usable:** you can follow, with mistakes. **Needs tuning:** you get the topic, but every third or fourth word is wrong.
+- **The correction makes the difference.** All languages at the top have it. Those at the bottom wait for a better model.
+- **This is clear speech.** Films and conversation are harder, see below. 20 sentences are a small test: a difference of one or two points means nothing.
+- Switching between languages was tested with German, English and French. After a change to or from a language that is not corrected, the app needs 6 to 17 words to notice.
+
+Do you speak one of these languages? [Tell us how it does](https://github.com/massimomazzariol/subspell/issues), above all in those that need tuning.
+
+## Difficult sound
+
+Clear speech is the easy part. Wrong words in percent, lower is better:
+
+| Sound | Without correction | With correction |
+|---|---|---|
+| Languages that keep changing | 27,0 | **5,0** |
+| Conversation, 1 hour | 12,9 | **6,1** |
+| English words inside another language | 11,9 | **6,6** |
+| Imitated film, film sound 10 dB below the voices | 26,4 | **12,5** |
+| The same, film sound as loud as the voices | 33,6 | **20,9** |
+
+These sets are small, and so far most of their speech is German, so other languages can differ. The films are speech mixed with film sound, not real films. In them a word reaches its final form 0,6 s after it was spoken on average. Every trial, also the failed ones: [Experiments](docs/EXPERIMENTS.md).
 
 ## Known limits
 
@@ -84,12 +124,13 @@ Measured so far: mostly German, less English, Italian and French, a few clips of
 - At the very start, before anyone has said a full sentence, whispered words can appear in foreign letters.
 - Answers of one or two words are often wrong, about one word in four.
 - A short sentence can, rarely, come out in the wrong language.
+- Eight languages still need tuning, see [Languages](#languages).
 - Translation is unfinished and not in the installed app. See the [Roadmap](docs/ROADMAP.md#later-translation).
 
 ## What it needs
 
 - Windows 11.
-- A graphics card with Vulkan and about 2.6 GB of free memory. Without correction 1.2 GB is enough. If the card is too slow for everything, the app does less by itself, so that the words stay in time. Without a suitable card the processor takes over, without correction and voice colors.
+- A graphics card with Vulkan and about 2,6 GB of free memory. Without correction 1,2 GB is enough. If the card is too slow for everything, the app does less by itself, so that the words stay in time. Without a suitable card the processor takes over, without correction and voice colors.
 - 3 GB of free disk space.
 - Tested with AMD graphics cards. NVIDIA and Intel should work, too, but are not tested yet.
 
@@ -115,10 +156,6 @@ To build the app folder and the installer: [How it works](docs/DESKTOP.md#build-
 | [How it works](docs/DESKTOP.md) | From sound to caption, tests, sources and licenses |
 | [Experiments](docs/EXPERIMENTS.md) | Every measurement and why each model was chosen |
 | [Contributing](CONTRIBUTING.md) | Report a problem or change the code |
-
-## The name
-
-"Subs" and "spell": the magic one, and the one that writes a word letter by letter.
 
 ## License
 

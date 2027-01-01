@@ -10,6 +10,7 @@ from __future__ import annotations
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen
 
+from .captions import gap
 from .settings import Appearance
 from .diarization_live import PALETTE
 
@@ -110,12 +111,13 @@ def _paint_lines(p: QPainter, rect: QRectF, lines: list[str], ap: Appearance, op
             for run, speaker in runs:
                 if ap.uppercase:
                     run = run.upper()
+                prefix += gap(prefix, run)
                 path = QPainterPath()
                 path.addText(QPointF(x + fm.horizontalAdvance(prefix), baseline), font, run)
                 glyphs.addPath(path)
                 shade = PALETTE[speaker % len(PALETTE)] if speaker is not None else ap.text_color
                 fills.append((path, shade))
-                prefix += run + " "
+                prefix += run
         top = baseline - fm.ascent()
         boxes.append(QRectF(x - ap.padding_x, top - ap.padding_y, w + 2 * ap.padding_x,
                             fm.height() + 2 * ap.padding_y))

@@ -158,7 +158,7 @@ class Settings(SettingsView):
         page = Rows()
         page.card("Text")
         page.row("Correct each sentence", self._option("second", True, second_installed()),
-                 "Rewrites the words while people speak, with far fewer mistakes. Needs 1.4 GB of graphics memory."
+                 "Rewrites the words while people speak, with far fewer mistakes. Needs 1,4 GB of graphics memory."
                  if second_installed() else "Needs Cohere Transcribe 2.0, see Models.")
         page.row("A color for each voice", self._option("speakers", True, DIAR.is_file()),
                  "Shows who is speaking when several people talk." if DIAR.is_file() else "Needs Nemotron 3 diarization, see Models.")

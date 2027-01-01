@@ -2,8 +2,8 @@
 //! It runs in a child process, so a crash, a slow load or a second Vulkan library cannot touch the live
 //! captions. Utterances come from a voice detector and not from the first model's words, because a
 //! sentence the first model missed must be found too. See docs/EXPERIMENTS.md.
-use crate::alphabet::{Alphabet, alphabet, other_alphabet};
-use ls_core::{BLOCK, Result, SAMPLE_RATE, captions::{PHRASE_WORDS, PREVIEW_WORDS}};
+use crate::{alphabet::{Alphabet, alphabet, other_alphabet}, language::{BACK, LONG_WINDOW, bare, corrected}};
+use ls_core::{BLOCK, Result, SAMPLE_RATE, captions::{PHRASE_WORDS, PREVIEW_WORDS, join, split}};
 use ls_inference::offline::{FRAME, Offline};
 use serde_json::{Value, json};
 use std::{
@@ -220,16 +220,16 @@ fn ends_sentence(word: &str) -> bool { word.ends_with(['.', '?', '!', '。', '�
 
 /// The last sentence, which is what the translation line shows.
 fn last_phrase(text: &str) -> String {
-    let words: Vec<&str> = text.split_whitespace().collect();
+    let words = split(text);
     let first = words[..words.len().saturating_sub(FRAGMENT)].iter().rposition(|w| ends_sentence(w)).map_or(0, |i| i + 1);
-    words[first.max(words.len().saturating_sub(PHRASE_WORDS))..].join(" ")
+    join(words[first.max(words.len().saturating_sub(PHRASE_WORDS))..].iter().copied())
 }
 
 type Word = (String, f64, f64);
 
 /// Words both models wrote keep their time. The others share the time between them by their length.
 fn timed(text: &str, old: &[Word], start: f64, end: f64) -> Vec<Word> {
-    let new: Vec<&str> = text.split_whitespace().collect();
+    let new = split(text);
     let key = |w: &str| letters(&[w]);
     let (a, b): (Vec<_>, Vec<_>) = (old.iter().map(|w| key(&w.0)).collect(), new.iter().map(|w| key(w)).collect());
     // Longest common subsequence, from the end so it can be read forwards.
@@ -293,6 +293,11 @@ pub struct Second {
     /// Utterances already written again, in seconds, oldest first.
     done: Vec<(f64, f64)>,
     draft: Option<Draft>,
+    /// The newest final live words, and whether this model knows their language. None until they tell it.
+    newest: Vec<String>,
+    knows: Option<bool>,
+    /// The user chose the language: it is not guessed.
+    always: bool,
     /// End of the newest live word.
     live_end: f64,
     /// The last corrected text: the context for the next one.
@@ -320,12 +325,14 @@ impl Second {
                 if answers.send(value).is_err() { break; }
             }
         });
-        Ok(Self::new(child, tx, rx))
+        let mut this = Self::new(child, tx, rx);
+        this.always = language != "auto";
+        Ok(this)
     }
 
     fn new(child: Child, tx: SyncSender<(Work, Vec<f32>)>, rx: Receiver<Value>) -> Self {
-        Self { child, tx: Some(tx), rx, recent: Vec::new(), pending: json!([]), held: Vec::new(), done: Vec::new(), draft: None, live_end: 0., context: String::new(),
-               report: json!({"ready":false,"applied":0,"drafts":0,"late":0,"kept":0,"short":0,"alphabet":0,"letters":0,"language":0,"errors":0,"added":[],"delay_s":[],"busy_s":0.,"runs":0,"off":null}) }
+        Self { child, tx: Some(tx), rx, recent: Vec::new(), pending: json!([]), held: Vec::new(), done: Vec::new(), draft: None, newest: Vec::new(), knows: None, always: false, live_end: 0., context: String::new(),
+               report: json!({"ready":false,"applied":0,"drafts":0,"late":0,"kept":0,"unknown":0,"short":0,"alphabet":0,"letters":0,"language":0,"errors":0,"added":[],"delay_s":[],"busy_s":0.,"runs":0,"off":null}) }
     }
 
     pub fn pid(&self) -> u32 { self.child.id() }
@@ -343,6 +350,7 @@ impl Second {
     pub fn filter(&mut self, update: &mut Value) {
         let newest = ["committed", "pending", "held"].iter().flat_map(|k| update[k].as_array().into_iter().flatten()).filter_map(|w| w[2].as_f64());
         self.live_end = newest.fold(self.live_end, f64::max);
+        self.listen(update);
         let late = |w: &Value| matches!((w[1].as_f64(), w[2].as_f64()), (Some(a), Some(b))
             if self.done.iter().copied().chain(self.draft.iter().map(|d| (d.from, d.until))).any(|d| (d.0..d.1).contains(&((a + b) / 2.))));
         for key in ["committed", "pending"] {
@@ -362,8 +370,18 @@ impl Second {
         if !update["translation"].is_null() {
             let newer: Vec<&str> = self.draft.iter().flat_map(|d| &d.words).chain(&self.recent).map(|w| w.0.as_str()).collect();
             let enough = newer.len() >= FRAGMENT || newer.last().is_some_and(|w| ends_sentence(w));
-            update["translation"] = if enough { json!(last_phrase(&newer.join(" "))) } else { Value::Null };
+            update["translation"] = if enough { json!(last_phrase(&join(newer))) } else { Value::Null };
         }
+    }
+
+    /// What language the live words are in.
+    fn listen(&mut self, update: &Value) {
+        let texts = |key: &str| update[key].as_array().into_iter().flatten().filter_map(|w| Some(bare(w[0].as_str()?))).collect::<Vec<_>>();
+        self.newest.extend(texts("committed"));
+        self.newest.drain(..self.newest.len().saturating_sub(LONG_WINDOW));
+        let mut words = self.newest.clone();
+        words.extend(texts("pending"));
+        self.knows = corrected(&words, self.knows);
     }
 
     /// The live words from here on were written by another live model. What is corrected already stays.
@@ -426,6 +444,8 @@ impl Second {
         if wrong_letters { old.retain(|w| !other_alphabet(&w.0)); }
         let both = foreign.is_some() && foreign == alphabet(&text);
         if old.is_empty() && !held.is_empty() && !wrong_letters && !both { if draft.is_none() { self.count("kept"); } return None; }
+        // The language must be known. Until then only a short "Okay" is corrected, and only at the pause.
+        if !self.always && !self.knows.unwrap_or(draft.is_none() && old.len() < BACK) { if draft.is_none() { self.count("unknown"); } return None; }
         let live: Vec<&str> = old.iter().map(|w| w.0.as_str()).collect();
         if let Some(told) = answer["told"].as_str().filter(|t| !t.is_empty() && *t != text) {
             let heard = letters(&live);
@@ -442,7 +462,7 @@ impl Second {
         // Before the first words nothing is known yet: a hum over the opening music is no reason to believe it either.
         if !both && !other_alphabet(&around) && (!old.is_empty() || end - start < ALPHABET_S) && other_alphabet(&text) {
             self.count("alphabet");
-            text = text.split_whitespace().filter(|w| !other_alphabet(w)).collect::<Vec<_>>().join(" ");
+            text = join(split(&text).into_iter().filter(|w| !other_alphabet(w)));
             if text.is_empty() { return None; }
         }
         // A language the second model does not know comes out as something else entirely.
@@ -475,7 +495,7 @@ impl Second {
     /// Corrects an utterance that may go on. Someone still speaking: only words that two drafts in a row wrote alike,
     /// up to one that both models heard, because only the live model knows when a word was said.
     fn draft(&mut self, breath: bool, text: &str, (id, a, end): (f64, f64, f64), shown: Vec<Word>, old: &[Word], (wrong_letters, both): (bool, bool)) -> Option<Value> {
-        let heard: Vec<Vec<char>> = text.split_whitespace().map(|w| letters(&[w])).collect();
+        let heard: Vec<Vec<char>> = split(text).into_iter().map(|w| letters(&[w])).collect();
         let d = self.draft.get_or_insert(Draft { id, from: a, until: a, words: Vec::new(), heard: Vec::new() });
         let agreed = if breath { heard.len() } else { heard.iter().zip(&d.heard).take_while(|(x, y)| x == y).count() };
         d.heard = heard;
@@ -526,7 +546,9 @@ mod tests {
 
     fn second() -> Second {
         let child = Command::new("cmd").args(["/c", "exit"]).creation_flags(CREATE_NO_WINDOW).spawn().unwrap();
-        Second::new(child, sync_channel(1).0, channel().1)
+        let mut s = Second::new(child, sync_channel(1).0, channel().1);
+        s.always = true;
+        s
     }
 
     fn live(s: &mut Second, committed: Value, pending: Value) -> Value {
@@ -536,6 +558,16 @@ mod tests {
     }
 
     fn heard(text: &str, a: f64, b: f64) -> Value { json!({"span":[a * 16000., b * 16000.],"text":text}) }
+
+    #[test]
+    fn a_language_it_does_not_know_stays_as_it_was_heard() {
+        let mut s = second();
+        s.always = false;
+        live(&mut s, json!([["Många", 0., 0.4], ["bakverk", 0.5, 0.9], ["har", 1., 1.4], ["också", 1.5, 1.9], ["och", 2., 2.4], ["är", 2.5, 2.9]]), json!([]));
+        assert!(s.answer(&heard("Mange bakwerk har ook zo en er", 0., 3.), 3.5).is_none());
+        live(&mut s, json!([["Das", 10., 10.2], ["ist", 10.3, 10.5], ["nicht", 10.6, 10.8], ["der", 10.9, 11.], ["Weg", 11.1, 11.3], ["und", 11.4, 11.6], ["ich", 11.7, 11.9]]), json!([]));
+        assert!(s.answer(&heard("Das ist nicht der Weg, und ich", 10., 12.), 12.5).is_some());
+    }
 
     #[test]
     fn pauses_end_utterances() {
@@ -662,8 +694,17 @@ mod tests {
         assert_eq!(u["revision"]["words"], json!([["gut", 2., 2.4]]), "the hum is gone");
         assert!(s.answer(&heard("うん?", 4., 5.), 5.5).is_none(), "nobody else heard it");
         assert!(s.answer(&heard("今日はとても暑いですね", 6., 9.), 9.5).is_some(), "a whole sentence in Japanese is believed");
-        live(&mut s, json!([["とても", 11., 11.5]]), json!([]));
+        live(&mut s, json!([["と", 11., 11.1], ["て", 11.1, 11.3], ["も", 11.3, 11.5]]), json!([]));
         assert_eq!(s.answer(&heard("とても iPhone", 11., 12.), 12.5).unwrap()["revision"]["words"][0][0], "iPhone");
+    }
+
+    #[test]
+    fn a_language_without_spaces_is_corrected_by_character() {
+        let mut s = second();
+        live(&mut s, json!([["今", 1., 1.2], ["日", 1.2, 1.4], ["わ", 1.4, 1.6]]), json!([["暑", 1.7, 1.9], ["い", 1.9, 2.1]]));
+        let u = s.answer(&heard("今日は暑い。", 1., 2.1), 2.8).unwrap();
+        assert_eq!(u["revision"]["words"][0], json!(["は", 1.4, 1.7]), "only what changes");
+        assert_eq!(live(&mut s, json!([["暑", 1.7, 1.9], ["い", 1.9, 2.1]]), json!([]))["committed"], json!([]), "it does not come twice");
     }
 
     #[test]

@@ -19,7 +19,7 @@ Sources: Anthropic's [frontend-design](https://github.com/anthropics/skills/tree
 
 **Words**
 1. The title names the thing, the line below says what it does for the reader. Leave the line out if the title is enough.
-2. Say a cost where there is one ("Needs 2.3 GB of graphics memory").
+2. Say a cost where there is one ("Needs 2,3 GB of graphics memory").
 3. Sentence case, plain words.
 
 **Structure**

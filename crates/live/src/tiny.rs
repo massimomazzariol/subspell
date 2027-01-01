@@ -2,6 +2,7 @@
 //! the live model, but it must be told the language. So the live model listens all the time, its small words tell what is
 //! spoken, and TinyASR writes only where it was measured to be better. Everything else stays with the live model.
 //! It also rests while the second model corrects: the text ends about as good without it, and changes less.
+use crate::language::{LANGUAGES, Language, WINDOW, bare, language_of, votes};
 use ls_core::{Result, SAMPLE_RATE, captions::Captions};
 use serde_json::{Value, json};
 use std::{
@@ -19,47 +20,6 @@ use tinyasr::{Event, Files, Models, Options, Session};
 
 /// Silero VAD (MIT): TinyASR needs it to find the pauses.
 const VOICE: &[u8] = include_bytes!("../../../vendor/tinyasr/silero_vad.onnx");
-/// Newest words of the live model that tell the language.
-const WINDOW: usize = 10;
-/// A small word counts 1, shared by the languages that have it. So much decides, and so many times the next language.
-const SURE: f64 = 2.;
-const CLEAR: f64 = 2.;
-/// What a letter counts that only one of the languages has.
-const LETTER: f64 = 0.5;
-
-/// `pack`: file of TinyASR, where it was better than the live model. Without one the live model writes.
-struct Language { code: &'static str, pack: &'static str, letters: &'static str, words: &'static str }
-/// Any language in other letters than Latin and Russian.
-const OTHER: &str = "other";
-const LANGUAGES: &[Language] = &[
-    Language { code: "de", pack: "fr-de", letters: "ßü",
-               words: "der die das und ist nicht ich ein zu wir auf mit auch sie den von es sich dem für hat sind aber wie noch dass eine einen einer du wenn oder haben wird werden bei nach aus nur wer mir mich dir dich ihr uns kann schon hier ja nein war im am so man was als" },
-    Language { code: "en", pack: "", letters: "",
-               words: "the and is of to you it that with for this are was were be have has not but they we he she his her at from by an or if what which there their can will would i do don't it's my your me so all one about just when who how out up no yes in on as" },
-    Language { code: "fr", pack: "fr-de", letters: "œê",
-               words: "le les et est pas je une que des vous dans qui il elle nous sur pour ce cette avec sont mais plus par au aux du ne se son sa ses leur été être on tu c'est ont fait tout comme ou si la de un en à y" },
-    Language { code: "it", pack: "", letters: "ò",
-               words: "il che di è non per sono della una con gli mi del dei delle nel nella alla al da più anche come ma se questo questa si lo ha hanno suo sua loro stato essere ci io tu perché quando i le la un e a in ho dal dalla nei" },
-    Language { code: "es", pack: "", letters: "ñ",
-               words: "el los y es que por con las una del se lo para como más pero su sus al este esta son fue ha han muy yo tú está ser también cuando sin sobre entre hay porque la de en un no a le les me" },
-    Language { code: "pt", pack: "", letters: "ãõ",
-               words: "o os não que um uma do da com em se é dos das no na nos nas por para mais mas como seu sua ao foi são ser está também eu você muito quando isso ele ela pelo pela de e a as" },
-    Language { code: "nl", pack: "", letters: "",
-               words: "de het een en niet ik van dat voor op zijn maar met is te die er aan ook als bij naar om wat dit deze worden werd wordt je hij ze we was heeft hebben kan uit nog geen in of over" },
-    Language { code: "pl", pack: "pl-cs-sk", letters: "łąęśżź",
-               words: "i w nie na się że to jest z do jak co po jego dla ale przez od był była są tym tego która który które ich być jako może tylko o za a czy tak już ja ty my przy" },
-    Language { code: "tr", pack: "tr-az", letters: "ığş",
-               words: "bir ve bu için ile de da çok ne var daha gibi olarak olan ama en ben sen o kadar sonra değil her mi mı onun ise iki ya" },
-    Language { code: "sv", pack: "", letters: "",
-               words: "och att det är en som på för med av den inte har till ett om var han hon de jag vi men från så kan i" },
-    Language { code: "ru", pack: "en-ru-uk", letters: "", words: "" },
-    Language { code: OTHER, pack: "", letters: "", words: "" },
-];
-/// Last letter of the Latin alphabet with its accents.
-const LAST_LATIN: char = '\u{24f}';
-const CYRILLIC: std::ops::RangeInclusive<char> = '\u{400}'..='\u{52f}';
-/// Letters that Russian does not have, but Ukrainian and others.
-const NOT_RUSSIAN: &str = "іїєґўјљњћђџ";
 /// A word this old is final. Before, it changes with the rest of the sentence. A shorter time costs exactness.
 const FINAL_S: f64 = 2.;
 /// The same word moves by less than this when the sentence is written again.
@@ -80,9 +40,6 @@ const CLOSE: usize = SAMPLE_RATE;
 const KEEP: usize = 30 * SAMPLE_RATE;
 /// At a pause the last words are waited for at most this long.
 const LAST_WORDS: Duration = Duration::from_millis(500);
-/// Languages of `LANGUAGES` that the second model does not know: nobody corrects them.
-const UNCORRECTED: &[&str] = &["ru", "tr"];
-
 type Word = (String, f64, f64);
 
 enum Ask { Start(u32, usize, Vec<f32>), Audio(Vec<f32>), Finish }
@@ -129,28 +86,6 @@ fn work(folder: &Path, asks: &Receiver<Ask>, tell: &Sender<Answer>, behind: &Ato
         if over { running = None; }
     }
     Ok(())
-}
-
-fn bare(word: &str) -> String { word.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect() }
-/// For which languages this word speaks, and how much.
-fn votes(word: &str) -> Vec<(usize, f64)> {
-    if let Some(c) = word.chars().find(|c| *c > LAST_LATIN) {
-        let code = if CYRILLIC.contains(&c) && !word.contains(|c| NOT_RUSSIAN.contains(c)) { "ru" } else { OTHER };
-        return LANGUAGES.iter().position(|l| l.code == code).map(|l| (l, 1.)).into_iter().collect();
-    }
-    let known: Vec<usize> = (0..LANGUAGES.len()).filter(|&l| LANGUAGES[l].words.split(' ').any(|w| w == word)).collect();
-    let share = 1. / known.len() as f64;
-    known.into_iter().map(|l| (l, share))
-        .chain((0..LANGUAGES.len()).filter(|&l| word.contains(|c| LANGUAGES[l].letters.contains(c))).map(|l| (l, LETTER))).collect()
-}
-
-/// The language of these words. None if they do not tell.
-fn language_of(words: &[String]) -> Option<usize> {
-    let mut sums = vec![0.; LANGUAGES.len()];
-    for (l, n) in words.iter().flat_map(|w| votes(w)) { sums[l] += n; }
-    let best = (0..sums.len()).max_by(|&a, &b| sums[a].total_cmp(&sums[b]))?;
-    let next = (0..sums.len()).filter(|&l| l != best).map(|l| sums[l]).fold(0., f64::max);
-    (sums[best] >= SURE && sums[best] >= CLEAR * next).then_some(best)
 }
 
 /// Whether this word speaks for one language and not for the other.
@@ -247,7 +182,7 @@ impl Tiny {
     fn on(&self) -> bool { self.working() && writes(self.spoken) && !self.rests() }
 
     /// Whether the live model writes because the second model corrects this language.
-    pub fn rests(&self) -> bool { self.corrected && !self.spoken.is_some_and(|l| UNCORRECTED.contains(&LANGUAGES[l].code)) }
+    pub fn rests(&self) -> bool { self.corrected && self.spoken.is_none_or(|l| LANGUAGES[l].corrected) }
 
     pub fn working(&self) -> bool { self.asks.is_some() && self.paused.is_none() }
 
@@ -445,8 +380,6 @@ impl Tiny {
 mod tests {
     use super::*;
 
-    fn said(text: &str) -> Vec<String> { text.split(' ').map(bare).collect() }
-
     fn model() -> (Tiny, Receiver<Ask>, Sender<Answer>) {
         let (asks, todo) = channel();
         let (tell, answers) = channel();
@@ -458,18 +391,6 @@ mod tests {
     }
 
     fn live(text: &str, from: f64) -> Vec<Value> { vec![json!({"committed":timed(text, from),"pending":[],"translation":null})] }
-
-    #[test]
-    fn small_words_tell_the_language() {
-        let code = |t: &str| language_of(&said(t)).map(|l| LANGUAGES[l].code);
-        assert_eq!(code("Das ist nicht der Weg und"), Some("de"));
-        assert_eq!(code("that is the way they do it"), Some("en"));
-        assert_eq!(code("Je ne sais pas, les autres et vous non plus."), Some("fr"));
-        assert_eq!(code("no lo sé, pero está muy bien"), Some("es"));
-        assert_eq!(code("Okay, super, Meeting!"), None);
-        assert_eq!((code("да нет"), code("це її місто")), (Some("ru"), Some(OTHER)));
-        assert_eq!(code("नहीं हाँ"), Some(OTHER));
-    }
 
     #[test]
     fn final_words_are_found_again() {

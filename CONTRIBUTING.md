@@ -23,4 +23,4 @@ Your code stays yours. By sending it you confirm that you wrote it, or may pass 
 
 ## A new model
 
-It needs a clear license, German and more languages, and better numbers than the present one on the same sets.
+It needs a clear license and better numbers than the present one on the same sets, in at least one language. The languages that need it most are at the bottom of the [table](README.md#languages). `tools/bench_languages.py` runs the same test for all of them.

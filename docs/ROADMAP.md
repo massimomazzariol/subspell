@@ -14,9 +14,11 @@ What is still open, in working order. Measurements and rejected ideas are in [EX
 - [ ] Raise each sentence on its own before the second model, for whispers right after a loud scene
 - [ ] While someone speaks, write only the last 6 to 8 s again instead of the whole sentence: less work for weaker graphics cards
 - [ ] Short answers ("ja", "doch", 23 % wrong): write them again together with the sentence before, keep only the new words
-- [x] Russian and Turkish, which Cohere Transcribe does not cover: TinyASR writes them
-- [ ] Turkish: the second model still writes some sentences over, in invented words. It must keep out of languages it does not know
-- [ ] The other languages Cohere Transcribe does not cover, with Parakeet Ultra as a candidate
+- [x] The second model keeps out of languages it does not know
+- [x] Czech, Russian, Slovak, Turkish and Ukrainian, which Cohere Transcribe does not cover: TinyASR writes them
+- [ ] The languages that need tuning: Romanian, Swedish, Finnish, Hungarian, Croatian, Estonian, Danish and Norwegian (24 to 40 % wrong words). They need a model that corrects them, Parakeet Ultra is a candidate
+- [ ] Notice Estonian sooner: after another language it takes about 30 words
+- [ ] Test films, noise and conversation in more languages, most of these tests are German so far
 - [ ] Try the restart after the graphics card stalls, and with the screen really switched off
 
 ## Daily use, best first
@@ -37,7 +39,7 @@ What is still open, in working order. Measurements and rejected ideas are in [EX
 
 - [x] One folder with an `.exe`, Python included, no dependency on the old projects
 - [x] Download the models on the Models page, with size, state, progress, resume and hash check
-- [x] Installer for the current user, one `.msi` of 40 MB (`packaging/build.py`)
+- [x] Installer for the current user, one `.msi` of 43 MB (`packaging/build.py`)
 - [ ] Measure it on graphics cards inside a processor
 - [ ] winget
 - [ ] Sign the installer, so that Windows does not warn. The free program for open source, [SignPath](https://signpath.org/terms), excludes projects that also sell a commercial license. Either drop that offer or pay for a certificate

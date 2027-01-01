@@ -358,8 +358,13 @@ class Bar(QWidget):
                 p.drawRoundedRect(QRectF(0, 0, max(BAR_LEAST, part * self.width()), BAR_H), BAR_H / 2, BAR_H / 2)
 
 
+def number(value):
+    """One decimal, with a comma as in all texts of the app."""
+    return f"{value:.1f}".replace(".", ",")
+
+
 def size_text(size):
-    return f"{size / GB:.1f} GB" if size >= GB else f"{max(1, round(size / MB))} MB"
+    return f"{number(size / GB)} GB" if size >= GB else f"{max(1, round(size / MB))} MB"
 
 
 def hint(text):
@@ -718,13 +723,13 @@ class SettingsView(SettingsWindow):
             places.addLayout(column, 1)
             column.addWidget(QLabel(title, objectName="heading"))
             for what in ("Work", "Memory"):
-                line, number, bar = QHBoxLayout(), QLabel(), Bar()
+                line, value, bar = QHBoxLayout(), QLabel(), Bar()
                 line.addWidget(hint(what))
-                line.addWidget(number, 0, Qt.AlignmentFlag.AlignRight)
+                line.addWidget(value, 0, Qt.AlignmentFlag.AlignRight)
                 bar.setAccessibleName(f"{title}, {what}")
                 column.addLayout(line)
                 column.addWidget(bar)
-                self.meters[place, what] = number, bar
+                self.meters[place, what] = value, bar
             column.addSpacing(METER_GAP)
             for part in parts:
                 whole = QWidget()
@@ -767,13 +772,13 @@ class SettingsView(SettingsWindow):
         self.meter = self.meter or Meter()
         processes, late, words_at = self.usage()
         for place, (work, memory) in self.meter.read(processes).items():
-            texts = "under 1 %" if 0 < work.own < 1 else f"{min(work.own, work.total):.0f} %", f"{memory.own / GIB:.1f} of {memory.total / GIB:.0f} GB"
+            texts = "under 1 %" if 0 < work.own < 1 else f"{min(work.own, work.total):.0f} %", f"{number(memory.own / GIB)} of {memory.total / GIB:.0f} GB"
             for what, share, text in zip(("Work", "Memory"), (work, memory), texts):
-                number, bar = self.meters[place, what]
-                number.setText(text)
+                value, bar = self.meters[place, what]
+                value.setText(text)
                 bar.show_share(share)
             self.part_rows[place, "live"][0].setVisible(place == words_at)
-        self.late.setText("Off" if late is None else f"{late:.1f} s")
+        self.late.setText("Off" if late is None else f"{number(late)} s")
 
     def show_models(self):
         parts, d = self.parts(), self.downloads

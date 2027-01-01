@@ -4,6 +4,8 @@ from __future__ import annotations
 import threading
 from dataclasses import dataclass, field
 
+from .captions import gap, join
+
 
 PALETTE = ("#86D8FF", "#FFD28A", "#B4EFA0", "#F1A9DE", "#C4B5FD", "#FFAE91", "#A0EEE3", "#EEEE91")
 
@@ -131,11 +133,11 @@ class TimedWord:
 
 class ColoredLine(str):
     def __new__(cls, runs):
-        obj = super().__new__(cls, " ".join(text for text, _ in runs))
+        obj = super().__new__(cls, join([text for text, _ in runs]))
         grouped = []
         for text, speaker in runs:
             if grouped and grouped[-1][1] == speaker:
-                grouped[-1] = (grouped[-1][0] + " " + text, speaker)
+                grouped[-1] = (grouped[-1][0] + gap(grouped[-1][0], text) + text, speaker)
             else:
                 grouped.append((text, speaker))
         obj.runs = tuple(grouped)

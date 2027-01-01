@@ -20,7 +20,9 @@ import re
 from typing import Callable
 
 FILLERS = {"uh", "um", "uhm", "umm", "er", "erm", "ah", "hmm", "mm", "mhm"}
-_SENTENCE_END = re.compile(r"[.!?…]['\")\]]*$")
+_SENTENCE_END = re.compile(r"[.!?…。！？]['\")\]」』）]*$")
+# Japanese and Chinese have no spaces: the engine sends each character as a word, see split in crates/core/src/captions.rs.
+SPACELESS = re.compile("[\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]")
 _TRAILING_PUNCT = re.compile(r"[.,!?;:…]+$")
 
 PUNCT_WINDOW = 40       # words given to the punctuation model on each update
@@ -31,6 +33,18 @@ KEEP_WORDS = 400        # trim older words beyond this (whole lines, keeping pun
 
 def is_filler(word: str) -> bool:
     return re.sub(r"[^a-z]", "", word.lower()) in FILLERS
+
+
+def gap(before: str, after: str) -> str:
+    """What stands between two words: a space, if their language has them."""
+    return "" if not before or SPACELESS.match(before[-1]) or SPACELESS.match(after[:1]) else " "
+
+
+def join(words: list[str]) -> str:
+    text = ""
+    for word in words:
+        text += gap(text, word) + word
+    return text
 
 
 class CaptionBuilder:
@@ -118,7 +132,7 @@ class CaptionBuilder:
             first = last // self.max_lines * self.max_lines
         else:
             first = last - self.max_lines + 1
-        return [" ".join(lines[i]) for i in range(first, last + 1) if i in lines]
+        return [join(lines[i]) for i in range(first, last + 1) if i in lines]
 
     # -- punctuation -----------------------------------------------------------------
     def _repunctuate(self, final: bool) -> bool:
@@ -150,7 +164,7 @@ class CaptionBuilder:
             return False
         if self.sentence_breaks and _SENTENCE_END.search(line_words[-1]):
             return True
-        return not self._fits(" ".join([*line_words, word]))
+        return not self._fits(join([*line_words, word]))
 
     def _place(self, first: int) -> None:
         """Assign lines to committed words from index `first` on; earlier words keep theirs."""

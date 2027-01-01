@@ -91,11 +91,11 @@ TINY_PACKS = (
 
 
 MODELS = (
-    Model("live", "Nemotron 3.5", "Writes each word at once, in 32 languages. By NVIDIA. Needed.", ASR, 983_696_512, HASHES[ASR],
+    Model("live", "Nemotron 3.5", "Writes each word at once, in 28 languages. By NVIDIA. Needed.", ASR, 983_696_512, HASHES[ASR],
           NVIDIA + ASR.name, needed=True),
     Model("second", "Cohere Transcribe 2.0", "Corrects the words, with far fewer mistakes, in 14 languages. By Cohere.", COHERE,
           1_404_711_296, SECOND_HASHES[COHERE], COHERE_AT + COHERE.name),
-    Bundle("tiny", "TinyASR", "Writes German, French, Polish, Russian and Turkish better where nobody corrects. By Telegram.",
+    Bundle("tiny", "TinyASR", "Writes eight languages better where nobody corrects. By Telegram.",
            tuple(Model("tiny", "TinyASR", "", TINY / f"{name}.tzf", size, sha, f"{TINYASR}{name}.tzf.gz", unpacked=unpacked,
                        unpacked_sha=TINY_HASHES[TINY / f"{name}.tzf"]) for name, size, sha, unpacked in TINY_PACKS)),
     Model("voices", "Nemotron 3 diarization", "Tells the voices apart, for the colors. By NVIDIA.", DIAR, 108_674_624, HASHES[DIAR],

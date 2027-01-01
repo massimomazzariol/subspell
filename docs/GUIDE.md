@@ -8,7 +8,7 @@
 ## First start
 
 1. Start the app. The settings open at **Models**, and an icon appears next to the clock.
-2. Press **Download all**. You need 2.6 GB once. You can stop and go on later, also after a restart. The first model alone is enough to start.
+2. Press **Download all**. You need 2,6 GB once. You can stop and go on later, also after a restart. The first model alone is enough to start.
 3. Turn on the switch at the top right of **Listening**, then press **Play a sample**. You hear four sentences and read them on the screen.
 4. Drag the captions where you want them.
 
@@ -33,7 +33,7 @@ Closing the settings does not end the app. Right-click the icon next to the cloc
 
 | Setting | What it does |
 |---|---|
-| Correct each sentence | A second model rewrites the words with far fewer mistakes. Turn it off to free 1.4 GB of graphics memory |
+| Correct each sentence | A second model rewrites the words with far fewer mistakes. Turn it off to free 1,4 GB of graphics memory |
 | A color for each voice | Shows who is speaking |
 
 ### Appearance
@@ -59,7 +59,7 @@ Click a shortcut and press the new keys. They work in every program. If another 
 | In use | At work |
 | In use, less often | The graphics card is slow or busy: the text is corrected at each pause, not while someone speaks |
 | Paused, the graphics card is too slow | Given up so that the words stay in time. The correction comes back by itself when there is room, the voice colors when you turn listening off and on |
-| Resting while the correction works | TinyASR is not needed now. It writes as soon as the correction is off or paused, or someone speaks Russian or Turkish |
+| Resting while the correction works | TinyASR is not needed now. It writes as soon as the correction is off or paused, or someone speaks Czech, Russian, Slovak, Turkish or Ukrainian, which nobody corrects |
 | Paused, the processor is too slow | Nemotron writes everything. TinyASR tries again after a minute |
 | Stopped | The model could not go on. The log says why |
 
@@ -85,8 +85,8 @@ Set the game to a borderless window. In exclusive full screen, Windows may not d
 ### Many mistakes
 
 1. Open **Models**. The part for correction must say **In use**.
-2. If it does not, look at **Captions**, **Correct each sentence**. The graphics card needs 1.4 GB of free memory for it.
-3. Loud music, whispering and very short answers stay hard. See [How good is it](../README.md#how-good-is-it).
+2. If it does not, look at **Captions**, **Correct each sentence**. The graphics card needs 1,4 GB of free memory for it.
+3. Loud music, whispering and very short answers stay hard. See [Difficult sound](../README.md#difficult-sound).
 
 ### The app is slow, or the computer is
 
@@ -98,7 +98,7 @@ Open **Models** and look at **In use now**. If the words come late, the app does
 
 ### Remove the app
 
-Uninstall **Subspell** in the Windows settings. The models (2.6 GB), settings and logs stay. To delete them, too, remove the folders `Subspell` in `%LOCALAPPDATA%` and `%APPDATA%`.
+Uninstall **Subspell** in the Windows settings. The models (2,6 GB), settings and logs stay. To delete them, too, remove the folders `Subspell` in `%LOCALAPPDATA%` and `%APPDATA%`.
 
 ## Privacy
 

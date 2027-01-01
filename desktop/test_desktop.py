@@ -311,6 +311,14 @@ class ModelsPageTests(unittest.TestCase):
             session.status(self.STATUS | dict(correcting=None, off="gone"))
             self.assertEqual(session.parts["second"], "failed")
 
+            from memory import Share
+            window.isVisible = lambda: True
+            use = Share(18, 24, 100), Share(2.4 * 2 ** 30, 4 * 2 ** 30, 8 * 2 ** 30)
+            window.meter = SimpleNamespace(read=lambda _: dict(card=use, processor=use))
+            window.usage = lambda: ([1], .25, "card")
+            window.show_usage()
+            self.assertEqual((window.meters["card", "Memory"][0].text(), window.late.text()), ("2,4 of 8 GB", "0,2 s"))
+
             # Off at once, although the engine starts again a moment later.
             session.parts["second"] = "working"
             window.model_switches["second"].click()
@@ -343,6 +351,17 @@ class ModelsPageTests(unittest.TestCase):
             self.assertGreaterEqual(share.total, share.own)
         self.assertEqual(memory(0), 0)
         meter.close()
+
+
+class SpacelessTests(unittest.TestCase):
+    def test_japanese_breaks_anywhere_and_has_no_spaces(self):
+        from live_subtitles.captions import CaptionBuilder
+        from live_subtitles.diarization_live import ColoredLine
+        builder = CaptionBuilder(max_lines=3, max_chars=8)
+        builder.add(list("今日はとても暑い") + ["で", "す。"], list("明日も"), 0.)
+        self.assertEqual(builder.display_lines(), ["今日はとても暑い", "です。", "明日も"])
+        line = ColoredLine([("今", 0), ("日", 0), ("は", 1), ("iPhone", 1), ("is", 1), ("good", 0)])
+        self.assertEqual((str(line), line.runs), ("今日はiPhone is good", (("今日", 0), ("はiPhone is", 1), ("good", 0))))
 
 
 class ReplacedModelTests(unittest.TestCase):

@@ -1,6 +1,7 @@
 mod alphabet;
 mod audio;
 #[cfg(windows)] mod desktop;
+mod language;
 mod leveler;
 mod load;
 #[cfg(windows)] mod capture;

@@ -14,25 +14,26 @@ If the graphics card fails, the same live model runs on the processor. There, co
 
 ## Correction
 
-- While someone speaks, the sentence is written again every second and at every breath of 0.2 s. Only words that two drafts in a row wrote alike are shown. After the pause comes the final text.
+- While someone speaks, the sentence is written again every second and at every breath of 0,2 s. Only words that two drafts in a row wrote alike are shown. After the pause comes the final text.
 - If the graphics card is slow or busy, parts are given up so that the live words stay in time (`load.rs`): first these drafts, then the voice colors, then the correction.
-- A sentence ends after 0.5 s without a voice, after 0.2 s once it is 10 s long, and at 20 s at the latest.
-- 14 languages. In any other the live text stays.
-- Sounds under 0.6 s that only the second model heard are dropped, and so are single words in another alphabet.
-- Words of the live model in an unexpected alphabet, such as Hindi letters in an English film, stay hidden (`alphabet.rs`). The second model decides. If it cannot, they appear after 2.5 s of speech, because then someone may really speak that language.
-- A sentence of up to 2.5 s in an unexpected language is written a second time, told the language of the speech before. The version closer to the live words wins.
+- A sentence ends after 0,5 s without a voice, after 0,2 s once it is 10 s long, and at 20 s at the latest.
+- 14 languages. In any other the live text stays. The small words of the live model tell what is spoken (`language.rs`), because in a language it does not know the second model writes nonsense in one that it knows. Until the language is known, only sentences of up to 5 words are corrected.
+- Japanese and Chinese have no spaces: each character counts as a word, in the engine and on the screen.
+- Sounds under 0,6 s that only the second model heard are dropped, and so are single words in another alphabet.
+- Words of the live model in an unexpected alphabet, such as Hindi letters in an English film, stay hidden (`alphabet.rs`). The second model decides. If it cannot, they appear after 2,5 s of speech, because then someone may really speak that language.
+- A sentence of up to 2,5 s in an unexpected language is written a second time, told the language of the speech before. The version closer to the live words wins.
 
 ## Two live models
 
-TinyASR makes about a third fewer mistakes in German, French, Polish, Russian and Turkish, but it must be told the language and cannot follow a change. In English, Italian, Spanish, Portuguese and Dutch it is not better. So Nemotron listens all the time, and TinyASR writes where it is better (`tiny.rs`).
+TinyASR makes about a third fewer mistakes in German, French, Polish, Russian and Turkish, writes Czech, Slovak and Ukrainian well, too, but it must be told the language and cannot follow a change. In English, Italian, Spanish, Portuguese and Dutch it is not better. So Nemotron listens all the time, and TinyASR writes where it is better (`tiny.rs`).
 
-- It rests while the second model corrects: the text then ends about as good without it, and fewer words change. Russian and Turkish, which the second model does not know, it always writes.
+- It rests while the second model corrects: the text then ends about as good without it, and fewer words change. Czech, Russian, Slovak, Turkish and Ukrainian, which the second model does not know, it always writes.
 - The language comes from small words ("und", "nicht") among the newest 10 words of Nemotron. A word that several languages have counts less.
 - If the language changes, the text is cut at the quietest moment between the nearest small words of both.
 - TinyASR writes the whole sentence again with each new word. Words older than 2 s stay as they are, so that the correction finds them.
 - Whoever starts in the middle hears at most 10 s again. Until TinyASR is less than 1 s behind, the words of Nemotron stay.
 - If the processor falls 3 s behind, Nemotron goes on alone. TinyASR tries again after a minute, then after two, and so on.
-- A language is loaded when it is heard for the first time, about 0.1 GB of memory for each file. With a fixed spoken language that TinyASR does not write, nothing is loaded.
+- A language is loaded when it is heard for the first time, about 0,1 GB of memory for each file. With a fixed spoken language that TinyASR does not write, nothing is loaded.
 
 ## Files
 
@@ -40,7 +41,7 @@ TinyASR makes about a third fewer mistakes in German, French, Polish, Russian an
 |---|---|---|
 | Engine `ls-live.exe` | `target/release` | `runtime` beside the app |
 | Libraries `parakeet.dll`, `second/` | `runtime` | `runtime` |
-| Models, 2.5 GB | `%LOCALAPPDATA%\Subspell\models` | the same |
+| Models, 2,5 GB | `%LOCALAPPDATA%\Subspell\models` | the same |
 
 `desktop/store.py` downloads the models from fixed revisions on Hugging Face. Libraries and models are checked against the SHA-256 in `desktop/engine.py` before they are used. `python tools/bench_fetch.py second` fetches the libraries of the second pass, `packaging/parakeet.py` builds `parakeet.dll` from its public source.
 
